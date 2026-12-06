@@ -1,3 +1,5 @@
+# src/.env
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -216,3 +218,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local market-data Parquet store (notebook 005)
+data/

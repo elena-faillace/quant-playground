@@ -1,0 +1,32 @@
+[project]
+name = "quant-playground"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "alpaca-py>=0.43.5",
+    "nautilus-ibapi>=10.46.1",
+    "pandas>=3.0.5",
+    "polars>=2.1.0",
+    "protobuf>=7.36.2",
+    "python-dotenv>=1.1.0",
+    "pyyaml>=6.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.3.0",
+    "pytest>=9.2.0",
+]
+
+[project.scripts]
+quant-playground = "quant_playground:main"
+collect-bars = "quant_playground.marketdata.collect:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"
