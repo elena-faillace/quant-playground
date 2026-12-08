@@ -221,3 +221,6 @@ __marimo__/
 
 # Local market-data Parquet store (notebook 005)
 data/
+
+# The real compose file holds the IBKR login; docker-compose.example.yaml is the committed template
+src/deployments/docker-compose.yml

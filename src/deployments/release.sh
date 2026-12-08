@@ -28,4 +28,4 @@ for service in collector gateway; do
 done
 
 git tag "v${VERSION}"
-echo "Done. Tagged v${VERSION}. On the NAS: set VERSION=${VERSION} in .env, then docker compose pull && docker compose up -d"
+echo "Done. Tagged v${VERSION}. On the NAS: set version ${VERSION} in both image lines of docker-compose.yml and recreate the project."

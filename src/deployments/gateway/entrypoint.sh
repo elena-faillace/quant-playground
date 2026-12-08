@@ -8,8 +8,8 @@
 #   IBC    types the credentials, dismisses dialogs, restarts the Gateway daily.
 set -euo pipefail
 
-: "${IB_USERID:?Set IB_USERID (the paper login) in .env}"
-: "${IB_PASSWORD:?Set IB_PASSWORD in .env}"
+: "${IB_USERID:?Set IB_USERID (the paper login) in docker-compose.yml}"
+: "${IB_PASSWORD:?Set IB_PASSWORD in docker-compose.yml}"
 export AUTO_RESTART_TIME="${AUTO_RESTART_TIME:-04:00 AM}"
 JAVA_HEAP_MB="${JAVA_HEAP_MB:-768}"
 

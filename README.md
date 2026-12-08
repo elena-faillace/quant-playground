@@ -18,24 +18,24 @@ Notebooks for exploring market data APIs, and a small collector that stores Inte
 
 ## Run it on the NAS
 
-Nothing is built on the NAS. Images are built on the laptop and pulled from GitHub's private registry. The files are in `src/deployments/`.
+Nothing is built on the NAS. Images are built on the laptop and pulled from GitHub's registry. The files are in `src/deployments/`.
 
-One-time setup:
-
-1. Laptop: install OrbStack (or Docker Desktop). Create a GitHub token with `write:packages`, run `docker login ghcr.io -u <github user>` and `export GITHUB_OWNER=<github user, lower case>`.
-2. NAS: create a folder for the data. Log in to the registry with a **read-only** token (`read:packages`): `docker login ghcr.io -u <github user>`.
-3. NAS: put `docker-compose.yml` and a filled-in `.env` (from `.env.example`) in one folder.
-
-To release and run:
+**On the laptop**, once: install OrbStack, create a GitHub token with `write:packages`, run `docker login ghcr.io -u <github user>` and `export GITHUB_OWNER=<github user, lower case>`. Then for each release:
 
 ```
-./src/deployments/release.sh 0.1.0     # laptop: build both amd64 images, push, tag (needs a clean git tree)
-docker compose pull                    # NAS
-docker compose up -d gateway           # NAS: logs in to IBKR; wait for "healthy"
-docker compose run --rm collector      # NAS: one collection pass and the summary
+./src/deployments/release.sh 0.1.0     # build both amd64 images, push, tag (needs a clean git tree)
+git push origin main v0.1.0
 ```
 
-To update, change `VERSION` in the NAS `.env` and run `docker compose pull && docker compose up -d`. If the Gateway needs a manual login, add `-f docker-compose.vnc.yml` (see that file). Only one session per paper login can be active: close TWS on the laptop while the NAS Gateway is running.
+**On the NAS** (UGREEN Docker app):
+
+1. The images must be pullable: set both packages to public on GitHub for the pull, or log the NAS in to `ghcr.io`.
+2. In the Files app create a project folder (e.g. `/volume2/docker/quant-playground`) and the data folder `/volume1/<share>/market-data` (the path in the compose file).
+3. Copy `docker-compose.example.yaml` into the project folder as `docker-compose.yml` (git ignores that name) and replace every `CHANGE_ME`: the IBKR paper login and the data folder. Check the image versions and the `user:` (uid and gid from `id` on the NAS).
+4. Close TWS on the laptop: only one session per paper login can be active.
+5. Create a Project from the folder and start it. The gateway logs in; once it is healthy the collector runs one pass and exits. Start the collector container again to collect again.
+
+To update, set the new version in both image lines and recreate the project. If the Gateway needs a manual login, use `docker-compose.vnc.yml` (see that file).
 
 ## Run the tests
 

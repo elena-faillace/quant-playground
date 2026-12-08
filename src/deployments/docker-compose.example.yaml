@@ -1,0 +1,56 @@
+# How the NAS runs the collector: an IB Gateway container and the collector job.
+#
+# THIS IS THE TEMPLATE. Copy it to docker-compose.yml (which git ignores) and replace every
+# CHANGE_ME: the IBKR paper login and the data folder. Check the image owner/version and the
+# `user:` too. Never put real credentials in this example file.
+#
+# Everything else is filled in, with no .env file.
+#
+# Nothing is built on the NAS: both images are built on the laptop by release.sh and pulled
+# from GitHub's registry.
+#
+# In the UGREEN Docker app: create a Project from the folder holding this file and start it.
+# The gateway logs in to IBKR ("healthy" means logged in). The collector waits for that, runs ONE
+# collection pass, prints the summary and exits. To collect again, start the collector container.
+# To update: set the version in both image lines below, then recreate the project.
+
+name: quant-playground
+
+services:
+  gateway:
+    image: ghcr.io/elena-faillace/quant-gateway:0.1.0
+    container_name: quant-gateway
+    init: true
+    restart: unless-stopped
+    environment:
+      IB_USERID: CHANGE_ME          # IBKR paper-trading user name
+      IB_PASSWORD: CHANGE_ME        # IBKR paper-trading password
+      TZ: Europe/London
+      AUTO_RESTART_TIME: "04:00 AM"
+      JAVA_HEAP_MB: "768"
+    volumes:
+      - gateway-settings:/home/ibkr/tws-settings
+    mem_limit: 1g
+    # No published ports: only containers on this compose network can reach gateway:4004.
+
+  collector:
+    image: ghcr.io/elena-faillace/quant-collector:0.1.0
+    container_name: quant-collector
+    restart: "no"                  # a job: it runs once per start and then stays stopped
+    user: "1000:10"                 # the NAS user and group that own the data folder (`id`)
+    environment:
+      IBKR_HOST: gateway
+      IBKR_PAPER_PORT: "4004"
+      IBKR_CLIENT_ID: "1"
+      DATA_ROOT: /data
+      PYTHONUNBUFFERED: "1"         # show progress lines in the log as they happen
+      TZ: Europe/London
+    volumes:
+      - /volume1/CHANGE_ME/market-data:/data   # your NAS data folder; create it in the Files app first
+    depends_on:
+      gateway:
+        condition: service_healthy
+    mem_limit: 512m
+
+volumes:
+  gateway-settings:

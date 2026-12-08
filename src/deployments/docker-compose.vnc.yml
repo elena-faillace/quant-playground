@@ -1,8 +1,9 @@
-# Debugging only: lets you see the Gateway's screen, e.g. for a manual login or 2FA prompt.
-# Set VNC_PASSWORD in .env, then:
-#   docker compose -f docker-compose.yml -f docker-compose.vnc.yml up -d gateway
-# and connect a VNC viewer to <NAS address>:5900. Remove the override again afterwards.
+# Debugging only: lets you see the Gateway's screen, e.g. for a manual login or a 2FA prompt.
+# Add this to the project's compose files (or copy the two settings below into docker-compose.yml),
+# start it, connect a VNC viewer to <NAS address>:5900, and remove it again afterwards.
 services:
   gateway:
+    environment:
+      VNC_PASSWORD: CHANGE_ME       # choose a password for the VNC viewer
     ports:
       - "5900:5900"
