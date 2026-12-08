@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
-from quant_playground.marketdata.collect import retry_unsuccessful
-from quant_playground.marketdata.outcomes import CollectionOutcome, is_successful
-from quant_playground.marketdata.universe import Instrument
+from collector.collect import retry_unsuccessful
+from collector.outcomes import CollectionOutcome, is_successful
+from collector.universe import Instrument
 
 
 def instrument(symbol: str) -> Instrument:

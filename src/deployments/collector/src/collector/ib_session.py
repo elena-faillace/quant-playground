@@ -24,9 +24,9 @@ from ibapi.common import BarData
 from ibapi.contract import Contract
 from ibapi.wrapper import EWrapper
 
-from quant_playground.marketdata.bar_schemas import BarSize
-from quant_playground.marketdata.settings import Settings
-from quant_playground.marketdata.universe import Instrument
+from collector.bar_schemas import BarSize
+from collector.settings import Settings
+from collector.universe import Instrument
 
 CONNECT_TIMEOUT_SECONDS = 5
 REQUEST_TIMEOUT_SECONDS = 60

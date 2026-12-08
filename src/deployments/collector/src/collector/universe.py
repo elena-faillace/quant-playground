@@ -11,10 +11,10 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-from quant_playground.marketdata.bar_schemas import BAR_SIZES
-from quant_playground.marketdata.bar_store import write_parquet_atomically
+from collector.bar_schemas import BAR_SIZES
+from collector.bar_store import write_parquet_atomically
 
-UNIVERSE_PATH = Path(__file__).resolve().parents[1] / 'universe.yaml'
+UNIVERSE_PATH = Path(__file__).resolve().parent / 'universe.yaml'
 
 REQUIRED_KEYS = ('symbol', 'conId', 'secType', 'exchange', 'currency', 'series', 'bar_sizes', 'role', 'group')
 SERIES = ('TRADES', 'MIDPOINT', 'BID_ASK')

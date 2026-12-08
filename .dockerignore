@@ -1,0 +1,11 @@
+# Docker builds use the repository root as context; send only what the images need.
+.git
+.venv
+.vscode
+.agents
+.pytest_cache
+**/__pycache__
+data
+**/.env
+src/quant_playground
+src/deployments/**/tests

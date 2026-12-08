@@ -1,0 +1,30 @@
+# IBC settings, filled in by entrypoint.sh (envsubst) every time the container starts.
+# Full list of options: the config.ini that ships inside the IBC zip.
+
+# Login: paper account only. Read from the container environment, never baked into the image.
+IbLoginId=${IB_USERID}
+IbPassword=${IB_PASSWORD}
+TradingMode=paper
+
+# The collector only reads data, so it must not be able to place orders.
+ReadOnlyApi=yes
+
+# Gateway API port for paper trading. entrypoint.sh relays it to 4004 for the collector.
+OverrideTwsApiPort=4002
+
+# Daily restart without a fresh login (IBKR keeps the session for the week). 12-hour clock, container time zone.
+AutoRestartTime=${AUTO_RESTART_TIME}
+
+# If the same paper login is used elsewhere (e.g. TWS on a laptop), take the session back on re-connect.
+ExistingSessionDetectedAction=primary
+
+# Dialogs we expect and always accept.
+AcceptIncomingConnectionAction=accept
+AcceptNonBrokerageAccountWarning=yes
+AcceptBidAskLastSizeDisplayUpdateNotification=accept
+DismissPasswordExpiryWarning=yes
+DismissNSEComplianceNotice=yes
+MinimizeMainWindow=yes
+
+# No command server: nobody drives IBC remotely.
+CommandServerPort=0

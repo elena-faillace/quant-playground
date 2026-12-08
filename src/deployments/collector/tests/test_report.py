@@ -4,9 +4,9 @@ from datetime import datetime, timezone
 
 import polars as pl
 
-from quant_playground.marketdata.outcomes import CollectionOutcome
-from quant_playground.marketdata.report import format_progress_line, format_summary, format_table
-from quant_playground.marketdata.universe import Instrument
+from collector.outcomes import CollectionOutcome
+from collector.report import format_progress_line, format_summary, format_table
+from collector.universe import Instrument
 
 FINISHED_AT = datetime(2026, 12, 6, 22, 41, tzinfo=timezone.utc)
 ONE_SENTENCE = 'Historical Market Data Service query message:HMDS server disconnect occurred while the market was busy'

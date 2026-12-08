@@ -15,7 +15,7 @@ from datetime import date, datetime, timezone
 
 import polars as pl
 
-from quant_playground.marketdata.bar_schemas import BAR_SCHEMAS, KEY_COLUMN, BarSize
+from collector.bar_schemas import BAR_SCHEMAS, KEY_COLUMN, BarSize
 
 
 def null_if_not_available(value: float) -> float | None:

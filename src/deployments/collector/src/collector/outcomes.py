@@ -6,8 +6,8 @@ Kept in its own small module because both the runner (`collect.py`) and the repo
 
 from dataclasses import dataclass
 
-from quant_playground.marketdata.bar_schemas import BarSize
-from quant_playground.marketdata.universe import Instrument
+from collector.bar_schemas import BarSize
+from collector.universe import Instrument
 
 
 @dataclass(frozen=True)

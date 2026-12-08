@@ -3,7 +3,7 @@
 IBKR reuses error code 162 for very different situations, so the message text decides.
 """
 
-from quant_playground.marketdata.ib_session import (
+from collector.ib_session import (
     NO_REPLY,
     IBError,
     is_no_data_answer,

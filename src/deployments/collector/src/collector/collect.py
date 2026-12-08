@@ -21,10 +21,10 @@ from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
-from quant_playground.marketdata.bar_schemas import BarSize
-from quant_playground.marketdata.bar_store import summarise_store, write_bars
-from quant_playground.marketdata.ib_bars import bars_to_frame
-from quant_playground.marketdata.ib_session import (
+from collector.bar_schemas import BarSize
+from collector.bar_store import summarise_store, write_bars
+from collector.ib_bars import bars_to_frame
+from collector.ib_session import (
     HistoryResult,
     IBSession,
     fetch_history,
@@ -32,10 +32,10 @@ from quant_playground.marketdata.ib_session import (
     is_no_data_answer,
     is_permission_refusal,
 )
-from quant_playground.marketdata.outcomes import CollectionOutcome, is_successful
-from quant_playground.marketdata.report import format_progress_line, format_summary
-from quant_playground.marketdata.settings import load_settings
-from quant_playground.marketdata.universe import UNIVERSE_PATH, Instrument, load_universe, write_contracts
+from collector.outcomes import CollectionOutcome, is_successful
+from collector.report import format_progress_line, format_summary
+from collector.settings import load_settings
+from collector.universe import UNIVERSE_PATH, Instrument, load_universe, write_contracts
 
 RECENT_WINDOW = {'1d': '1 M', '1min': '2 D'}
 MAX_RETRY_ROUNDS = 5

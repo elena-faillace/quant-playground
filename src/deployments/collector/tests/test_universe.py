@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 import yaml
 
-from quant_playground.marketdata.universe import UNIVERSE_PATH, load_universe, write_contracts
+from collector.universe import UNIVERSE_PATH, load_universe, write_contracts
 
 SPY = {
     'symbol': 'SPY', 'conId': 756733, 'secType': 'STK', 'exchange': 'ARCA', 'currency': 'USD',

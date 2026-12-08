@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "collector",
     "alpaca-py>=0.43.5",
     "nautilus-ibapi>=10.46.1",
     "pandas>=3.0.5",
@@ -22,10 +23,18 @@ dev = [
 
 [project.scripts]
 quant-playground = "quant_playground:main"
-collect-bars = "quant_playground.marketdata.collect:main"
+# A thin wrapper: the real command lives in the collector project (src/deployments/collector),
+# so `uv run collect-bars` works from the repo root as before.
+collect-bars = "collector.collect:main"
+
+[tool.uv.workspace]
+members = ["src/deployments/collector"]
+
+[tool.uv.sources]
+collector = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["src/deployments/collector/tests"]
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
