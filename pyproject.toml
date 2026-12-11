@@ -23,10 +23,10 @@ dev = [
 
 [project.scripts]
 quant-playground = "quant_playground:main"
-# A thin wrapper: the real command lives in the collector project (src/deployments/collector),
+# A thin wrapper: the real command lives in the collector project (src/deployments/collector/pyproject.toml),
 # so `uv run collect-bars` works from the repo root as before.
-collect-bars = "collector.collect:main"
-collector-service = "collector.service:main"
+collect-bars = "marketdata.collect:main"
+collector-service = "marketdata.service:main"
 
 [tool.uv.workspace]
 members = ["src/deployments/collector"]

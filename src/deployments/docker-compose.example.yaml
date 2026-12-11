@@ -11,8 +11,8 @@
 #
 # In the UGREEN Docker app: create a Project from the folder holding this file and start it.
 # The gateway logs in to IBKR ("healthy" means logged in). The collector waits for that, then stays
-# running: it collects at the scheduled time on the days below (and once at start-up if the latest
-# scheduled run was missed). Each run leaves a record in <data folder>/meta/collector_runs/.
+# running: it collects at the scheduled time on the days below (and every hour it checks whether the
+# latest scheduled run is done, so a failed or missed run is tried again within the hour). Each run leaves a record in <data folder>/meta/collector_runs/.
 # For a one-off pass, open a terminal in the collector container and run: collect-bars
 # To update: set the version in both image lines below, then recreate the project.
 

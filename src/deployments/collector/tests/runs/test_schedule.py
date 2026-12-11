@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from collector.runs.schedule import catch_up_is_due, describe, latest_run_before, next_run_after, parse_schedule
+from marketdata.runs.schedule import describe, latest_run_before, next_check, next_run_after, parse_schedule, run_is_due
 
 WEEKDAYS_AT_2330 = parse_schedule('23:30', 'mon,tue,wed,thu,fri', 'Europe/London')
 
@@ -54,22 +54,22 @@ def test_a_run_due_exactly_now_counts_as_the_latest():
     assert latest_run_before(WEEKDAYS_AT_2330, utc(2026, 12, 14, 23, 30)) == utc(2026, 12, 14, 23, 30)
 
 
-def test_catch_up_is_due_on_the_very_first_start():
-    assert catch_up_is_due(WEEKDAYS_AT_2330, None, utc(2026, 12, 15, 8, 0))
+def test_a_run_is_due_on_the_very_first_start():
+    assert run_is_due(WEEKDAYS_AT_2330, None, utc(2026, 12, 15, 8, 0))
 
 
-def test_no_catch_up_when_friday_ran_and_it_is_now_saturday():
-    assert not catch_up_is_due(WEEKDAYS_AT_2330, utc(2026, 12, 11, 23, 30), utc(2026, 12, 12, 10, 0))
+def test_no_run_is_due_when_friday_ran_and_it_is_now_saturday():
+    assert not run_is_due(WEEKDAYS_AT_2330, utc(2026, 12, 11, 23, 30), utc(2026, 12, 12, 10, 0))
 
 
-def test_catch_up_when_monday_night_was_missed():
+def test_a_run_is_due_when_monday_night_was_missed():
     ran_friday = utc(2026, 12, 11, 23, 30)
 
-    assert catch_up_is_due(WEEKDAYS_AT_2330, ran_friday, utc(2026, 12, 15, 8, 0))
+    assert run_is_due(WEEKDAYS_AT_2330, ran_friday, utc(2026, 12, 15, 8, 0))
 
 
-def test_a_manual_run_after_the_scheduled_time_counts_as_caught_up():
-    assert not catch_up_is_due(WEEKDAYS_AT_2330, utc(2026, 12, 15, 7, 0), utc(2026, 12, 15, 8, 0))
+def test_a_manual_run_after_the_scheduled_time_counts_as_done():
+    assert not run_is_due(WEEKDAYS_AT_2330, utc(2026, 12, 15, 7, 0), utc(2026, 12, 15, 8, 0))
 
 
 def test_the_log_line_shows_utc_and_the_local_time():
@@ -85,3 +85,11 @@ def test_the_log_line_shows_utc_and_the_local_time():
 def test_a_bad_setting_says_which_one_to_fix(time_text, days_text, zone, complaint):
     with pytest.raises(ValueError, match=complaint):
         parse_schedule(time_text, days_text, zone)
+
+
+def test_the_next_check_is_the_scheduled_time_when_it_is_within_the_hour():
+    assert next_check(WEEKDAYS_AT_2330, utc(2026, 12, 11, 23, 0)) == utc(2026, 12, 11, 23, 30)
+
+
+def test_the_next_check_is_an_hour_away_when_the_scheduled_time_is_further():
+    assert next_check(WEEKDAYS_AT_2330, utc(2026, 12, 11, 10, 0)) == utc(2026, 12, 11, 11, 0)

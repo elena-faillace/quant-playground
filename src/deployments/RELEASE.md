@@ -74,8 +74,9 @@ docker buildx build --platform linux/amd64 -f src/deployments/gateway/Dockerfile
 
 4. **Recreate the project** from the folder holding the compose file. It pulls both images and
    starts the Gateway. The collector waits until the Gateway is healthy ("healthy" means logged
-   in), then stays running: it collects at the scheduled time and, if the latest scheduled run was
-   missed, once at start-up. For a one-off pass, run `collect-bars` in the collector's terminal.
+   in), then stays running: it collects at the scheduled time and checks every hour whether the
+   latest scheduled run is done, so a missed or failed run is tried again within the hour. For a
+   one-off pass, run `collect-bars` in the collector's terminal.
 
 ## Check it worked
 

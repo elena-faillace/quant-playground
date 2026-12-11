@@ -25,17 +25,17 @@ from datetime import datetime, timezone
 from functools import partial
 from pathlib import Path
 
-from collector.storage.schemas import BarSize
-from collector.storage.bar_store import summarise_store, write_bars
-from collector.ibkr.bars import bars_to_frame
-from collector.config import (
+from marketdata.storage.schemas import BarSize
+from marketdata.storage.bar_store import summarise_store, write_bars
+from marketdata.ibkr.bars import bars_to_frame
+from marketdata.config import (
     FAILED_STATUSES,
     MAX_RETRY_ROUNDS,
     RECENT_WINDOW,
     UNIVERSE_PATH,
     WAIT_BETWEEN_ROUNDS_SECONDS,
 )
-from collector.ibkr.session import (
+from marketdata.ibkr.session import (
     HistoryResult,
     IBSession,
     fetch_history,
@@ -43,13 +43,13 @@ from collector.ibkr.session import (
     is_no_data_answer,
     is_permission_refusal,
 )
-from collector.logging_setup import configure_logging
-from collector.runs.outcomes import CollectionOutcome, is_successful
-from collector.runs.report import format_progress_line, format_summary
-from collector.runs.run_lock import RunAlreadyInProgress, run_lock
-from collector.runs.run_log import FAILED, RunRecord, failed_record, record_from_outcomes, write_run
-from collector.settings import Settings, load_settings
-from collector.instruments.universe import Instrument, load_universe, write_contracts
+from marketdata.logging_setup import configure_logging
+from marketdata.runs.outcomes import CollectionOutcome, is_successful
+from marketdata.runs.report import format_progress_line, format_summary
+from marketdata.runs.run_lock import RunAlreadyInProgress, run_lock
+from marketdata.runs.run_log import FAILED, RunRecord, failed_record, record_from_outcomes, write_run
+from marketdata.settings import Settings, load_settings
+from marketdata.instruments.universe import Instrument, load_universe, write_contracts
 
 logger = logging.getLogger(__name__)
 

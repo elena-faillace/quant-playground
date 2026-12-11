@@ -25,7 +25,7 @@ COPY src/deployments/collector/pyproject.toml src/deployments/collector/pyprojec
 RUN uv sync --frozen --no-dev --package collector --no-install-workspace
 
 # Layer 2: the collector's own code.
-COPY src/deployments/collector/src src/deployments/collector/src
+COPY src/deployments/collector/marketdata src/deployments/collector/marketdata
 RUN uv sync --frozen --no-dev --package collector
 
 # A non-root user. docker compose may override it with the NAS owner of the data folder.

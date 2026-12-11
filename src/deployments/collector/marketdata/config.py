@@ -21,7 +21,7 @@ LOCK_FILE = META_FOLDER / 'locks' / 'collector-lock.lock'              # kept ap
 
 UNIVERSE_PATH = Path(__file__).resolve().parent / 'instruments' / 'universe.yaml'      # which instruments to collect
 # Laptop only: the .env the notebooks use. In a container this path does not exist and is skipped.
-LOCAL_ENV_FILE = Path(__file__).resolve().parents[4] / 'quant_playground' / '.env'
+LOCAL_ENV_FILE = Path(__file__).resolve().parents[3] / 'quant_playground' / '.env'
 
 # ---- What a collection pass asks for ------------------------------------------------------
 
@@ -52,9 +52,9 @@ DEFAULT_SCHEDULE_TIME = '23:30'
 DEFAULT_SCHEDULE_DAYS = 'mon,tue,wed,thu,fri'
 DEFAULT_SCHEDULE_TIMEZONE = 'Europe/London'
 
-# The service sleeps towards the next run in steps no longer than this, then checks the clock again.
-# An hour is plenty: the worst case, a pause or clock jump, delays a run by less than that.
-LONGEST_SLEEP_SECONDS = 3600
+# The service wakes at the next scheduled time or after this long, whichever comes first, and asks
+# "is the latest scheduled run done?". So this is also how soon a failed run is tried again.
+CHECK_EVERY_SECONDS = 3600
 
 # ---- Connection and logging defaults --------------------------------------------------------
 
@@ -62,3 +62,6 @@ DEFAULT_CLIENT_ID = '1'
 DEFAULT_LOG_LEVEL = 'INFO'                 # LOG_LEVEL in the compose file; WARNING hides IBKR's notices
 LOG_FORMAT = '%(asctime)s | %(message)s'   # every line starts with its time, always UTC
 LOG_DATE_FORMAT = '%Y-%m-%d %H:%M:%S'
+# The IBKR library logs every message it sends and receives at INFO (pages of them). Only its
+# warnings are shown; set this to 'INFO' to see the raw conversation when debugging.
+IBAPI_LOG_LEVEL = 'WARNING'

@@ -25,8 +25,8 @@ from ibapi.common import BarData
 from ibapi.contract import Contract
 from ibapi.wrapper import EWrapper
 
-from collector.storage.schemas import BarSize
-from collector.config import (
+from marketdata.storage.schemas import BarSize
+from marketdata.config import (
     CONNECT_TIMEOUT_SECONDS,
     INCLUDE_OUTSIDE_REGULAR_HOURS,
     MIN_SECONDS_BETWEEN_REQUESTS,
@@ -34,8 +34,8 @@ from collector.config import (
     WAIT_AFTER_PACING_VIOLATION_SECONDS,
     WAIT_BEFORE_RETRY_SECONDS,
 )
-from collector.settings import Settings
-from collector.instruments.universe import Instrument
+from marketdata.settings import Settings
+from marketdata.instruments.universe import Instrument
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,15 @@ class IBError:
 
 
 NO_REPLY = IBError(code=0, message='timeout - no reply from TWS')
+
+CONNECTIVITY_CODES = {1100, 1101, 1102}    # IBKR's link to the Gateway lost / restored: IBKR usually restores it itself
+
+
+class ConnectionLost(RuntimeError):
+    """The connection to TWS/Gateway closed in the middle of a pass. The pass cannot go on."""
+
+    def __init__(self):
+        super().__init__('Lost connection to TWS/Gateway during the pass')
 
 
 @dataclass(frozen=True)
@@ -96,6 +105,7 @@ class IBSession(EWrapper, EClient):
     def __init__(self):
         EClient.__init__(self, self)
         self.ready = threading.Event()
+        self.connection_lost = threading.Event()
         self.request_finished: dict[int, threading.Event] = {}
         self.request_bars: dict[int, list[BarData]] = {}
         self.request_errors: dict[int, IBError] = {}
@@ -113,8 +123,17 @@ class IBSession(EWrapper, EClient):
     def historicalDataEnd(self, reqId, start, end):
         self.request_finished[reqId].set()
 
+    def connectionClosed(self):
+        """The socket to TWS/Gateway closed. Wake every waiting request now, instead of letting each time out."""
+        self.connection_lost.set()
+        for finished in list(self.request_finished.values()):
+            finished.set()
+
     def error(self, reqId, errorTime, errorCode, errorString, advancedOrderRejectJson=''):
         if errorCode in INFO_CODES:
+            return
+        if errorCode in CONNECTIVITY_CODES:
+            logger.warning(f'IBKR connectivity {errorCode}: {errorString}')
             return
         if reqId in self.request_finished:
             self.request_errors[reqId] = IBError(errorCode, errorString)
@@ -125,7 +144,9 @@ class IBSession(EWrapper, EClient):
     # --- requests: our code calls these ---------------------------------------------
 
     def request_history(self, contract: Contract, what_to_show: str, duration: str, bar_size: BarSize) -> HistoryResult:
-        """Ask for bars once and wait for the answer."""
+        """Ask for bars once and wait for the answer. Raises ConnectionLost if the connection is gone."""
+        if self.connection_lost.is_set():
+            raise ConnectionLost()
         self.wait_for_pacing_gap()
         request_id = self.start_request()
         self.reqHistoricalData(
@@ -136,6 +157,8 @@ class IBSession(EWrapper, EClient):
         if not self.request_finished[request_id].wait(REQUEST_TIMEOUT_SECONDS):
             self.cancelHistoricalData(request_id)
             return HistoryResult(bars=[], error=NO_REPLY)
+        if self.connection_lost.is_set():
+            raise ConnectionLost()
         return HistoryResult(
             bars=self.request_bars.pop(request_id, []),
             error=self.request_errors.pop(request_id, None),

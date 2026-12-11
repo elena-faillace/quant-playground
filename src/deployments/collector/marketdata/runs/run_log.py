@@ -11,8 +11,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from collector.config import RUN_LOG_FOLDER
-from collector.runs.outcomes import CollectionOutcome, is_successful
+from marketdata.config import RUN_LOG_FOLDER
+from marketdata.runs.outcomes import CollectionOutcome, is_successful
 
 FILE_NAME_FORMAT = '%Y%m%dT%H%M%SZ'
 
@@ -30,7 +30,7 @@ class FailedRequest:
 
 @dataclass(frozen=True)
 class RunRecord:
-    trigger: str                  # scheduled, catch_up or manual
+    trigger: str                  # scheduled (the service) or manual (collect-bars)
     started_at: datetime          # UTC
     finished_at: datetime         # UTC
     status: str                   # succeeded, partial (some requests still unsuccessful) or failed (could not run)
@@ -103,7 +103,12 @@ def read_runs(data_root: Path) -> list[RunRecord]:
     return [record_from_json(path.read_text()) for path in paths]
 
 
-def newest_usable_run_start(data_root: Path) -> datetime | None:
-    """When the newest run that actually collected (not `failed`) started, or None if there is none."""
-    starts = [run.started_at for run in read_runs(data_root) if run.status != FAILED]
-    return max(starts, default=None)
+def is_done(run: RunRecord) -> bool:
+    """A run is done if it ran and nothing ended in `error`. Leftover `refused` and `no_data`
+    answers are IBKR's final word, so asking again would not change them; `error` might pass."""
+    return run.status != FAILED and not any(failure.status == 'error' for failure in run.failures)
+
+
+def newest_done_run_start(data_root: Path) -> datetime | None:
+    """When the newest done run started, or None if there is none."""
+    return max((run.started_at for run in read_runs(data_root) if is_done(run)), default=None)

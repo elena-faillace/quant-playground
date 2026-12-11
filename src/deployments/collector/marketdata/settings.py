@@ -11,7 +11,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from collector.config import (
+from marketdata.config import (
     DEFAULT_CLIENT_ID,
     DEFAULT_DATA_ROOT,
     DEFAULT_LOG_LEVEL,

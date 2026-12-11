@@ -5,8 +5,8 @@ from datetime import date, datetime, timedelta, timezone
 import polars as pl
 import pytest
 
-from collector.storage.schemas import BAR_SCHEMAS
-from collector.storage.bar_store import (
+from marketdata.storage.schemas import BAR_SCHEMAS
+from marketdata.storage.bar_store import (
     bar_file_path,
     read_bars,
     summarise_store,

@@ -2,8 +2,8 @@
 
 import pytest
 
-from collector.config import LOCK_FILE
-from collector.runs.run_lock import RunAlreadyInProgress, run_lock
+from marketdata.config import LOCK_FILE
+from marketdata.runs.run_lock import RunAlreadyInProgress, run_lock
 
 
 def test_the_lock_file_lives_in_the_locks_folder(tmp_path):

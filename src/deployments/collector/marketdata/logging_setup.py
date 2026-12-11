@@ -11,7 +11,7 @@ import time
 from datetime import datetime, timezone
 from typing import TextIO
 
-from collector.config import LOG_DATE_FORMAT, LOG_FORMAT
+from marketdata.config import IBAPI_LOG_LEVEL, LOG_DATE_FORMAT, LOG_FORMAT
 
 
 def utc_now() -> datetime:
@@ -27,3 +27,4 @@ def configure_logging(level: str, stream: TextIO | None = None) -> None:
     handler = logging.StreamHandler(stream or sys.stdout)
     handler.setFormatter(UtcFormatter(LOG_FORMAT, LOG_DATE_FORMAT))
     logging.basicConfig(level=level, handlers=[handler], force=True)
+    logging.getLogger('ibapi').setLevel(IBAPI_LOG_LEVEL)    # the library is far chattier than our own lines

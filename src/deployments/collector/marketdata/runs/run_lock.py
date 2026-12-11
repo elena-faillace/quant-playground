@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from collector.config import LOCK_FILE
+from marketdata.config import LOCK_FILE
 
 class RunAlreadyInProgress(Exception):
     """Another pass holds the lock. `since` is the UTC time it wrote when it started."""

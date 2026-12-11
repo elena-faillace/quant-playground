@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from marketdata.config import CHECK_EVERY_SECONDS
+
 WEEKDAY_NUMBERS = {'mon': 0, 'tue': 1, 'wed': 2, 'thu': 3, 'fri': 4, 'sat': 5, 'sun': 6}
 DAYS_TO_SEARCH = 8     # a week always contains a run day, so this is enough in both directions
 
@@ -68,9 +70,14 @@ def latest_run_before(schedule: Schedule, now: datetime) -> datetime:
     raise ValueError('The schedule has no run days')
 
 
-def catch_up_is_due(schedule: Schedule, newest_run_started_at: datetime | None, now: datetime) -> bool:
-    """Was the latest scheduled run missed? True if no usable run started since it was due."""
-    return newest_run_started_at is None or newest_run_started_at < latest_run_before(schedule, now)
+def run_is_due(schedule: Schedule, newest_done_run_started_at: datetime | None, now: datetime) -> bool:
+    """Is the latest scheduled run still to do? True if no finished run started since it was due."""
+    return newest_done_run_started_at is None or newest_done_run_started_at < latest_run_before(schedule, now)
+
+
+def next_check(schedule: Schedule, now: datetime) -> datetime:
+    """When to look at the clock again: the next scheduled run, or sooner if that is over an hour away."""
+    return min(next_run_after(schedule, now), now + timedelta(seconds=CHECK_EVERY_SECONDS))
 
 
 def describe(schedule: Schedule, moment: datetime) -> str:

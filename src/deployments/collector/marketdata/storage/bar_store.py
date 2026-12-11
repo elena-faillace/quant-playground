@@ -21,7 +21,7 @@ from pathlib import Path
 
 import polars as pl
 
-from collector.storage.schemas import BAR_SCHEMAS, KEY_COLUMN, BarSize
+from marketdata.storage.schemas import BAR_SCHEMAS, KEY_COLUMN, BarSize
 
 # How a bar's date or time is written in summaries (minute bars are shown in UTC).
 BAR_LABEL_FORMAT = {'1d': '%Y-%m-%d', '1min': '%Y-%m-%d %H:%M'}

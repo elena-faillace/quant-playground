@@ -12,7 +12,7 @@ Notebooks for exploring market data APIs, and a small collector that stores Inte
    uv run collect-bars
    ```
 
-   It reads `src/deployments/collector/src/collector/instruments/universe.yaml`, fetches recent daily and 1-minute bars for each instrument, and merges them into `DATA_ROOT/bars/`. Running it again is safe.
+   It reads `src/deployments/collector/marketdata/instruments/universe.yaml`, fetches recent daily and 1-minute bars for each instrument, and merges them into `DATA_ROOT/bars/`. Running it again is safe.
 
    Anything that fails is retried, up to 5 more times, 30 seconds apart. At the end the job prints a summary with two tables: what succeeded (with the range of bars now stored) and what did not (with the number of attempts and IBKR's full message). The exit code is non-zero only if something is still failing after the retries.
 
@@ -33,9 +33,13 @@ git push origin main v0.1.0
 2. In the Files app create a project folder (e.g. `/volume2/docker/quant-playground`) and the data folder `/volume1/<share>/market-data` (the path in the compose file).
 3. Copy `docker-compose.example.yaml` into the project folder as `docker-compose.yml` (git ignores that name) and replace every `CHANGE_ME`: the IBKR paper login and the data folder. Check the image versions and the `user:` (uid and gid from `id` on the NAS).
 4. Close TWS on the laptop: only one session per paper login can be active.
-5. Create a Project from the folder and start it. The gateway logs in; once it is healthy the collector stays running and collects at the scheduled time on weekdays (`SCHEDULE_*` in the compose file), and once at start-up if the latest scheduled run was missed. Each run leaves a record in `<data folder>/meta/collector_runs/`. For a one-off pass, run `collect-bars` in the collector container's terminal.
+5. Create a Project from the folder and start it. The gateway logs in; once it is healthy the collector stays running and collects at the scheduled time on weekdays (`SCHEDULE_*` in the compose file), and checks every hour whether the latest scheduled run is done: if the container was down, or the run failed (for example the Gateway was not logged in, or the connection dropped mid-run), it collects again at the next check. Each run leaves a record in `<data folder>/meta/collector_runs/`. For a one-off pass, run `collect-bars` in the collector container's terminal.
 
 To update, set the new version in both image lines and recreate the project. If the Gateway needs a manual login, use `docker-compose.vnc.yml` (see that file).
+
+## Connect from the laptop without the TWS app
+
+`./src/quant_playground/start-local-gateway.sh` starts the Gateway container on the laptop and waits until it is logged in; it then prints the command to run the collector against it. A paper login can be active in only one place, so stop the NAS Gateway first.
 
 ## Run the tests
 
@@ -47,4 +51,4 @@ The tests need no TWS connection.
 
 ## Where to start reading
 
-`src/deployments/collector/src/collector/__init__.py` shows the data flow, one module per step.
+`src/deployments/collector/marketdata/__init__.py` shows the data flow, one module per step.

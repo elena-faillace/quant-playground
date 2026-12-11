@@ -2,9 +2,9 @@
 
 from dataclasses import replace
 
-from collector.collect import retry_unsuccessful
-from collector.runs.outcomes import CollectionOutcome, is_successful
-from collector.instruments.universe import Instrument
+from marketdata.collect import retry_unsuccessful
+from marketdata.runs.outcomes import CollectionOutcome, is_successful
+from marketdata.instruments.universe import Instrument
 
 
 def instrument(symbol: str) -> Instrument:
@@ -91,10 +91,11 @@ def test_a_no_data_answer_is_retried_too():
 
 from datetime import datetime, timezone  # noqa: E402
 
-from collector import collect  # noqa: E402
-from collector.runs.run_lock import run_lock  # noqa: E402
-from collector.runs.run_log import FAILED, SUCCEEDED, read_runs  # noqa: E402
-from collector.settings import Settings  # noqa: E402
+from marketdata import collect  # noqa: E402
+from marketdata.ibkr.session import ConnectionLost  # noqa: E402
+from marketdata.runs.run_lock import run_lock  # noqa: E402
+from marketdata.runs.run_log import FAILED, SUCCEEDED, read_runs  # noqa: E402
+from marketdata.settings import Settings  # noqa: E402
 
 
 def settings_for(data_root) -> Settings:
@@ -118,9 +119,9 @@ def test_a_good_pass_is_recorded_with_its_summary_and_trigger(tmp_path, monkeypa
     monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
     monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
 
-    record = collect.execute_run(settings_for(tmp_path), trigger='catch_up')
+    record = collect.execute_run(settings_for(tmp_path), trigger='scheduled')
 
-    assert (record.status, record.trigger, record.summary) == (SUCCEEDED, 'catch_up', 'the summary')
+    assert (record.status, record.trigger, record.summary) == (SUCCEEDED, 'scheduled', 'the summary')
     assert record.started_at.tzinfo == timezone.utc
 
 
@@ -134,3 +135,14 @@ def test_a_pass_is_skipped_and_nothing_is_recorded_while_another_is_running(tmp_
 
     assert record is None
     assert read_runs(tmp_path) == []
+
+
+def test_a_connection_lost_mid_pass_is_recorded_as_a_failed_run(tmp_path, monkeypatch):
+    def gateway_disappears(settings):
+        raise ConnectionLost()
+    monkeypatch.setattr(collect, 'collect_everything', gateway_disappears)
+
+    record = collect.execute_run(settings_for(tmp_path), trigger='scheduled')
+
+    assert record.status == FAILED
+    assert 'Lost connection to TWS/Gateway' in record.error

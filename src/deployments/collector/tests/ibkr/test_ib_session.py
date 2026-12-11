@@ -1,11 +1,16 @@
-"""Tests for how IBKR's error answers are classified. No TWS needed.
+"""Tests for how IBKR's answers are classified and how a lost connection is handled. No TWS needed.
 
 IBKR reuses error code 162 for very different situations, so the message text decides.
 """
 
-from collector.ibkr.session import (
+import pytest
+from ibapi.contract import Contract
+
+from marketdata.ibkr.session import (
     NO_REPLY,
+    ConnectionLost,
     IBError,
+    IBSession,
     is_no_data_answer,
     is_pacing_violation,
     is_permission_refusal,
@@ -47,3 +52,22 @@ def test_silence_pacing_and_server_hiccups_are_worth_retrying():
 def test_real_answers_are_not_retried():
     for error in (NO_PERMISSION, NO_DATA, NOT_LISTED):
         assert not is_worth_retrying(error)
+
+
+def test_a_closed_connection_wakes_every_request_that_is_waiting():
+    session = IBSession()
+    request_id = session.start_request()
+    assert not session.request_finished[request_id].is_set()
+
+    session.connectionClosed()
+
+    assert session.request_finished[request_id].is_set()
+    assert session.connection_lost.is_set()
+
+
+def test_asking_for_bars_after_the_connection_closed_fails_at_once_instead_of_timing_out():
+    session = IBSession()
+    session.connectionClosed()
+
+    with pytest.raises(ConnectionLost):
+        session.request_history(Contract(), 'TRADES', '1 M', '1d')

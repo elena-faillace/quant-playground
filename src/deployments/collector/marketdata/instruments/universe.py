@@ -11,9 +11,9 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-from collector.storage.schemas import BAR_SIZES
-from collector.storage.bar_store import write_parquet_atomically
-from collector.config import CONTRACTS_FILE, UNIVERSE_PATH
+from marketdata.storage.schemas import BAR_SIZES
+from marketdata.storage.bar_store import write_parquet_atomically
+from marketdata.config import CONTRACTS_FILE, UNIVERSE_PATH
 
 REQUIRED_KEYS = ('symbol', 'conId', 'secType', 'exchange', 'currency', 'series', 'bar_sizes', 'role', 'group')
 SERIES = ('TRADES', 'MIDPOINT', 'BID_ASK')

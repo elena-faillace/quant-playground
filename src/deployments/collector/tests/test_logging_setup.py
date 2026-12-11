@@ -4,8 +4,8 @@ import io
 import logging
 from datetime import datetime, timezone
 
-from collector.config import LOG_DATE_FORMAT, LOG_FORMAT
-from collector.logging_setup import UtcFormatter, configure_logging
+from marketdata.config import LOG_DATE_FORMAT, LOG_FORMAT
+from marketdata.logging_setup import UtcFormatter, configure_logging
 
 
 def test_a_log_line_starts_with_the_utc_date_and_time():
@@ -24,10 +24,26 @@ def test_configured_logging_writes_to_the_stream_and_respects_the_level():
     saved_handlers, saved_level = root.handlers[:], root.level
     try:
         configure_logging('WARNING', stream)
-        logging.getLogger('collector.test').info('hidden')
-        logging.getLogger('collector.test').warning('shown')
+        logging.getLogger('marketdata.test').info('hidden')
+        logging.getLogger('marketdata.test').warning('shown')
     finally:
         root.handlers[:], root.level = saved_handlers, saved_level
 
     assert stream.getvalue().endswith(' | shown\n')
     assert 'hidden' not in stream.getvalue()
+
+
+def test_the_ibkr_librarys_chatter_is_hidden_but_our_own_lines_are_shown():
+    stream = io.StringIO()
+    root = logging.getLogger()
+    saved_handlers, saved_level = root.handlers[:], root.level
+    try:
+        configure_logging('INFO', stream)
+        logging.getLogger('ibapi.client').info('SENDING reqHistoricalData ...')
+        logging.getLogger('marketdata.collect').info('SPY 1d ok')
+    finally:
+        root.handlers[:], root.level = saved_handlers, saved_level
+        logging.getLogger('ibapi').setLevel(logging.NOTSET)
+
+    assert 'SENDING' not in stream.getvalue()
+    assert 'SPY 1d ok' in stream.getvalue()
