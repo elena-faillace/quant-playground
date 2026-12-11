@@ -26,6 +26,7 @@ quant-playground = "quant_playground:main"
 # A thin wrapper: the real command lives in the collector project (src/deployments/collector),
 # so `uv run collect-bars` works from the repo root as before.
 collect-bars = "collector.collect:main"
+collector-service = "collector.service:main"
 
 [tool.uv.workspace]
 members = ["src/deployments/collector"]

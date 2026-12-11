@@ -11,10 +11,9 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-from collector.bar_schemas import BAR_SIZES
-from collector.bar_store import write_parquet_atomically
-
-UNIVERSE_PATH = Path(__file__).resolve().parent / 'universe.yaml'
+from collector.storage.schemas import BAR_SIZES
+from collector.storage.bar_store import write_parquet_atomically
+from collector.config import CONTRACTS_FILE, UNIVERSE_PATH
 
 REQUIRED_KEYS = ('symbol', 'conId', 'secType', 'exchange', 'currency', 'series', 'bar_sizes', 'role', 'group')
 SERIES = ('TRADES', 'MIDPOINT', 'BID_ASK')
@@ -95,6 +94,6 @@ def write_contracts(instruments: list[Instrument], data_root: Path) -> Path:
             for instrument in instruments
         ]
     )
-    path = data_root / 'meta' / 'contracts.parquet'
+    path = data_root / CONTRACTS_FILE
     write_parquet_atomically(contracts, path)
     return path

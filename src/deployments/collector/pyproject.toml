@@ -13,6 +13,7 @@ dependencies = [
 
 [project.scripts]
 collect-bars = "collector.collect:main"
+collector-service = "collector.service:main"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]

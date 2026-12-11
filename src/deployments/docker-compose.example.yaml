@@ -10,15 +10,17 @@
 # from GitHub's registry.
 #
 # In the UGREEN Docker app: create a Project from the folder holding this file and start it.
-# The gateway logs in to IBKR ("healthy" means logged in). The collector waits for that, runs ONE
-# collection pass, prints the summary and exits. To collect again, start the collector container.
+# The gateway logs in to IBKR ("healthy" means logged in). The collector waits for that, then stays
+# running: it collects at the scheduled time on the days below (and once at start-up if the latest
+# scheduled run was missed). Each run leaves a record in <data folder>/meta/collector_runs/.
+# For a one-off pass, open a terminal in the collector container and run: collect-bars
 # To update: set the version in both image lines below, then recreate the project.
 
 name: quant-playground
 
 services:
   gateway:
-    image: ghcr.io/elena-faillace/quant-gateway:0.1.0
+    image: ghcr.io/elena-faillace/quant-gateway:0.2.0
     container_name: quant-gateway
     init: true
     restart: unless-stopped
@@ -34,9 +36,9 @@ services:
     # No published ports: only containers on this compose network can reach gateway:4004.
 
   collector:
-    image: ghcr.io/elena-faillace/quant-collector:0.1.0
+    image: ghcr.io/elena-faillace/quant-collector:0.2.0
     container_name: quant-collector
-    restart: "no"                  # a job: it runs once per start and then stays stopped
+    restart: unless-stopped        # a service: it waits for the next scheduled run
     user: "1000:10"                 # the NAS user and group that own the data folder (`id`)
     environment:
       IBKR_HOST: gateway
@@ -44,7 +46,11 @@ services:
       IBKR_CLIENT_ID: "1"
       DATA_ROOT: /data
       PYTHONUNBUFFERED: "1"         # show progress lines in the log as they happen
-      TZ: Europe/London
+      SCHEDULE_TIME: "23:30"        # when to collect, in SCHEDULE_TIMEZONE
+      SCHEDULE_DAYS: "mon,tue,wed,thu,fri"
+      SCHEDULE_TIMEZONE: Europe/London   # used only for the two lines above; everything written is UTC
+      LOG_LEVEL: INFO               # WARNING hides IBKR's informational notices
+      TZ: UTC
     volumes:
       - /volume1/CHANGE_ME/market-data:/data   # your NAS data folder; create it in the Files app first
     depends_on:

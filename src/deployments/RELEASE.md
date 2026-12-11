@@ -28,9 +28,37 @@ on the NAS.
    This builds both `linux/amd64` images, pushes `ghcr.io/elena-faillace/quant-{collector,gateway}:0.1.0`
    and tags the commit `v0.1.0`.
 
+   For each of the two images `release.sh` runs this (shown for the collector), from the
+   repository root, because the Dockerfiles copy files such as `uv.lock` from there:
+
+   ```bash
+   docker buildx build --platform linux/amd64 \
+     -f src/deployments/collector/Dockerfile \
+     -t ghcr.io/elena-faillace/quant-collector:0.1.0 --push .
+   ```
+
+   The gateway is the same with `gateway` in place of `collector`. `--platform linux/amd64`
+   builds for the NAS's Intel CPU (your Mac is ARM, so OrbStack emulates it), and `--push`
+   uploads the image instead of keeping it on the laptop.
+
 4. **Make both packages pullable.** The NAS pulls anonymously, so on GitHub (profile, Packages, each
    package, Package settings) set them to **Public** for the pull, then back to Private afterwards.
    The Gateway image contains IBKR's installer, so keep the public window short.
+
+## Build locally without pushing (to test before a release)
+
+Same commands, from the repository root, with `--load` (keep the image on the laptop) instead of
+`--push`:
+
+```bash
+# Collector: a native ARM build for testing. The amd64 build would run under emulation, where
+# Polars warns about missing AVX/AVX2 CPU features (the NAS CPU has them).
+docker buildx build -f src/deployments/collector/Dockerfile -t quant-collector:dev-arm --load .
+
+# Gateway: must be amd64, because IBKR's installer is x86-only.
+docker buildx build --platform linux/amd64 -f src/deployments/gateway/Dockerfile \
+  -t quant-gateway:dev --load .
+```
 
 ## On the NAS (UGREEN Docker app)
 
@@ -46,12 +74,15 @@ on the NAS.
 
 4. **Recreate the project** from the folder holding the compose file. It pulls both images and
    starts the Gateway. The collector waits until the Gateway is healthy ("healthy" means logged
-   in), runs one pass and exits. To collect again, start the collector container.
+   in), then stays running: it collects at the scheduled time and, if the latest scheduled run was
+   missed, once at start-up. For a one-off pass, run `collect-bars` in the collector's terminal.
 
 ## Check it worked
 
 - The Gateway container reports healthy.
-- The collector log shows the summary tables, ending in `N successful, 0 unsuccessful`.
+- The collector log shows the summary tables, ending in `N successful, 0 unsuccessful`, and then
+  `Next run: ...` (UTC, with the London time in brackets).
+- A new file appears in `<data folder>/meta/collector_runs/` after every run.
 - `bars/` and `meta/` in the data folder have fresh files.
 
 ## Things that went wrong before

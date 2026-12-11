@@ -13,9 +13,10 @@ thread. `IBSession` turns that into something simple: ask for bars, wait, get a
       not stay open (IBKR allows only about 50 open at once).
 """
 
+import logging
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
@@ -24,18 +25,21 @@ from ibapi.common import BarData
 from ibapi.contract import Contract
 from ibapi.wrapper import EWrapper
 
-from collector.bar_schemas import BarSize
+from collector.storage.schemas import BarSize
+from collector.config import (
+    CONNECT_TIMEOUT_SECONDS,
+    INCLUDE_OUTSIDE_REGULAR_HOURS,
+    MIN_SECONDS_BETWEEN_REQUESTS,
+    REQUEST_TIMEOUT_SECONDS,
+    WAIT_AFTER_PACING_VIOLATION_SECONDS,
+    WAIT_BEFORE_RETRY_SECONDS,
+)
 from collector.settings import Settings
-from collector.universe import Instrument
+from collector.instruments.universe import Instrument
 
-CONNECT_TIMEOUT_SECONDS = 5
-REQUEST_TIMEOUT_SECONDS = 60
-MIN_SECONDS_BETWEEN_REQUESTS = 1.1
-WAIT_BEFORE_RETRY_SECONDS = 5
-WAIT_AFTER_PACING_VIOLATION_SECONDS = 60
+logger = logging.getLogger(__name__)
 
 IB_BAR_SIZE = {'1d': '1 day', '1min': '1 min'}
-INCLUDE_OUTSIDE_REGULAR_HOURS = 0     # 0 = all trading hours, not just regular hours
 EPOCH_SECONDS_FORMAT = 2              # minute bars arrive as unambiguous epoch seconds
 
 # Notices that do not stop a request: farm connection messages, and 2188 ("the very
@@ -116,7 +120,7 @@ class IBSession(EWrapper, EClient):
             self.request_errors[reqId] = IBError(errorCode, errorString)
             self.request_finished[reqId].set()
         else:
-            print(f'IBKR notice {errorCode}: {errorString}')
+            logger.info(f'IBKR notice {errorCode}: {errorString}')
 
     # --- requests: our code calls these ---------------------------------------------
 
@@ -151,7 +155,7 @@ class IBSession(EWrapper, EClient):
 
 
 @contextmanager
-def ib_session(settings: Settings) -> Iterator[IBSession]:
+def ib_session(settings: Settings) -> Generator[IBSession]:
     """Connect to TWS, hand over a ready session, and always disconnect afterwards."""
     session = IBSession()
     session.connect(settings.host, settings.port, settings.client_id)

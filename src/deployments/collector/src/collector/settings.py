@@ -11,11 +11,16 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-# <repo>/src/quant_playground/.env, three folders above this package. Inside a container
-# this path does not exist, and load_dotenv() then quietly does nothing.
-LOCAL_ENV_FILE = Path(__file__).resolve().parents[4] / 'quant_playground' / '.env'
-DEFAULT_DATA_ROOT = './data'
-DEFAULT_CLIENT_ID = '1'
+from collector.config import (
+    DEFAULT_CLIENT_ID,
+    DEFAULT_DATA_ROOT,
+    DEFAULT_LOG_LEVEL,
+    DEFAULT_SCHEDULE_DAYS,
+    DEFAULT_SCHEDULE_TIME,
+    DEFAULT_SCHEDULE_TIMEZONE,
+    LOCAL_ENV_FILE,
+)
+
 
 
 @dataclass(frozen=True)
@@ -24,6 +29,11 @@ class Settings:
     port: int
     client_id: int
     data_root: Path
+    # When the service collects: a local time on some weekdays. Only the service reads these.
+    schedule_time: str = DEFAULT_SCHEDULE_TIME
+    schedule_days: str = DEFAULT_SCHEDULE_DAYS
+    schedule_timezone: str = DEFAULT_SCHEDULE_TIMEZONE
+    log_level: str = DEFAULT_LOG_LEVEL
 
 
 def load_settings() -> Settings:
@@ -40,4 +50,8 @@ def load_settings() -> Settings:
         port=int(port),
         client_id=int(os.getenv('IBKR_CLIENT_ID', DEFAULT_CLIENT_ID)),
         data_root=data_root,
+        schedule_time=os.getenv('SCHEDULE_TIME', DEFAULT_SCHEDULE_TIME),
+        schedule_days=os.getenv('SCHEDULE_DAYS', DEFAULT_SCHEDULE_DAYS),
+        schedule_timezone=os.getenv('SCHEDULE_TIMEZONE', DEFAULT_SCHEDULE_TIMEZONE),
+        log_level=os.getenv('LOG_LEVEL', DEFAULT_LOG_LEVEL).upper(),
     )

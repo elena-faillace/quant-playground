@@ -1,4 +1,5 @@
-# The collector image: runs one collection pass (`collect-bars`) and exits.
+# The collector image: a service that runs a collection pass on a schedule (`collector-service`).
+# `collect-bars` is installed too, for a one-off pass from the container's terminal.
 #
 # Build it from the REPOSITORY ROOT, because the lock file lives there:
 #   docker buildx build --platform linux/amd64 -f src/deployments/collector/Dockerfile .
@@ -32,5 +33,4 @@ RUN useradd --uid 1000 --create-home collector && mkdir /data && chown collector
 USER collector
 VOLUME /data
 
-# The container's exit code is collect-bars' exit code: non-zero means something is still failing.
-ENTRYPOINT ["collect-bars"]
+ENTRYPOINT ["collector-service"]

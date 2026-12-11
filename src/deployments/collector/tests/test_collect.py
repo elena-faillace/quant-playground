@@ -3,8 +3,8 @@
 from dataclasses import replace
 
 from collector.collect import retry_unsuccessful
-from collector.outcomes import CollectionOutcome, is_successful
-from collector.universe import Instrument
+from collector.runs.outcomes import CollectionOutcome, is_successful
+from collector.instruments.universe import Instrument
 
 
 def instrument(symbol: str) -> Instrument:
@@ -85,3 +85,52 @@ def test_a_no_data_answer_is_retried_too():
     outcomes, _ = retry([outcome('CPER', 'no_data')], stand_in)
 
     assert is_successful(outcomes[0])
+
+
+# ---- execute_run: one whole pass, with the IBKR part replaced by a stand-in ----
+
+from datetime import datetime, timezone  # noqa: E402
+
+from collector import collect  # noqa: E402
+from collector.runs.run_lock import run_lock  # noqa: E402
+from collector.runs.run_log import FAILED, SUCCEEDED, read_runs  # noqa: E402
+from collector.settings import Settings  # noqa: E402
+
+
+def settings_for(data_root) -> Settings:
+    return Settings(host='gateway', port=4004, client_id=1, data_root=data_root)
+
+
+def test_a_pass_that_breaks_is_recorded_as_failed_instead_of_stopping_the_service(tmp_path, monkeypatch):
+    def gateway_is_down(settings):
+        raise RuntimeError('No response from TWS/Gateway')
+    monkeypatch.setattr(collect, 'collect_everything', gateway_is_down)
+
+    record = collect.execute_run(settings_for(tmp_path), trigger='scheduled')
+
+    assert record.status == FAILED
+    assert 'No response from TWS/Gateway' in record.error
+    assert read_runs(tmp_path) == [record]
+
+
+def test_a_good_pass_is_recorded_with_its_summary_and_trigger(tmp_path, monkeypatch):
+    monkeypatch.setattr(collect, 'collect_everything', lambda settings: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
+    monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
+
+    record = collect.execute_run(settings_for(tmp_path), trigger='catch_up')
+
+    assert (record.status, record.trigger, record.summary) == (SUCCEEDED, 'catch_up', 'the summary')
+    assert record.started_at.tzinfo == timezone.utc
+
+
+def test_a_pass_is_skipped_and_nothing_is_recorded_while_another_is_running(tmp_path, monkeypatch):
+    def must_not_run(settings):
+        raise AssertionError('the pass should have been skipped')
+    monkeypatch.setattr(collect, 'collect_everything', must_not_run)
+
+    with run_lock(tmp_path):
+        record = collect.execute_run(settings_for(tmp_path), trigger='manual')
+
+    assert record is None
+    assert read_runs(tmp_path) == []

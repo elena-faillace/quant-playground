@@ -6,8 +6,8 @@ Kept in its own small module because both the runner (`collect.py`) and the repo
 
 from dataclasses import dataclass
 
-from collector.bar_schemas import BarSize
-from collector.universe import Instrument
+from collector.storage.schemas import BarSize
+from collector.instruments.universe import Instrument
 
 
 @dataclass(frozen=True)

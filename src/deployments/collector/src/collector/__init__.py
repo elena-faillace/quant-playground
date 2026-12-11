@@ -1,20 +1,28 @@
 """Collect market data from Interactive Brokers into Parquet files.
 
-The data flows through the package one module at a time:
+The code is grouped by what it does. Data flows through the folders in this order:
 
-    universe.yaml
-        |  universe.py        which instruments do we collect?
+    instruments/universe.yaml
+        |  instruments/universe.py    which instruments do we collect?
         v
-    IBKR (TWS)
-        |  ib_session.py      ask IBKR for bars; classify its answers
+    IBKR (TWS or Gateway)
+        |  ibkr/session.py            ask IBKR for bars; classify its answers
         v
     raw IBKR bars
-        |  ib_bars.py         convert to a typed Polars frame
+        |  ibkr/bars.py               convert to a typed Polars frame
         v
     typed frame
-        |  bar_store.py       validate, merge with what is stored, write atomically
+        |  storage/bar_store.py       validate, merge with what is stored, write atomically
         v
     DATA_ROOT/bars/<bar size>/conId=<id>/<year>.parquet
 
-`collect.py` wires these steps into one runnable pass: `uv run collect-bars`.
+Around that sits `runs/`: the result of each request (outcomes), the text summary (report),
+the JSON record of each run (run_log), the lock that allows one pass at a time (run_lock) and
+when runs happen (schedule).
+
+Two commands wire it together:
+    collect.py   one pass now           `uv run collect-bars`
+    service.py   a pass on a schedule   `collector-service` (what the container runs)
+
+Every assumption (folders, windows, timeouts, schedule defaults, log format) is in `config.py`.
 """
