@@ -29,8 +29,18 @@ sed -i '/^-Xmx/d' "${VMOPTIONS}"
 echo "-Xmx${JAVA_HEAP_MB}m" >> "${VMOPTIONS}"
 
 export DISPLAY=:1
+# A container that is restarted (not recreated) keeps its files, including the lock the previous
+# virtual screen left behind, and Xvfb then refuses to start: "Server is already active for display 1".
+rm -f /tmp/.X1-lock /tmp/.X11-unix/X1
 Xvfb "${DISPLAY}" -ac -screen 0 1024x768x24 &
-sleep 2
+XVFB_PID=$!
+
+# Wait until the screen exists, instead of hoping that two seconds are enough.
+for _ in $(seq 1 20); do
+    [ -S /tmp/.X11-unix/X1 ] && break
+    kill -0 "${XVFB_PID}" 2> /dev/null || { echo "Xvfb did not start" >&2; exit 1; }
+    sleep 0.5
+done
 
 if [ -n "${VNC_PASSWORD:-}" ]; then
     x11vnc -display "${DISPLAY}" -forever -shared -passwd "${VNC_PASSWORD}" -rfbport 5900 -bg -quiet
