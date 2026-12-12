@@ -1,7 +1,6 @@
 """Tests for the run lock: only one collection pass at a time."""
 
 import pytest
-
 from marketdata.config import LOCK_FILE
 from marketdata.runs.run_lock import RunAlreadyInProgress, run_lock
 

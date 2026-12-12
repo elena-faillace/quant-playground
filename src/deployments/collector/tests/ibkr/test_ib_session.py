@@ -5,7 +5,6 @@ IBKR reuses error code 162 for very different situations, so the message text de
 
 import pytest
 from ibapi.contract import Contract
-
 from marketdata.ibkr.session import (
     NO_REPLY,
     ConnectionLost,

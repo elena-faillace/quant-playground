@@ -42,13 +42,9 @@ def format_progress_line(outcome: CollectionOutcome) -> str:
     ).rstrip()
 
 
-def stored_ranges(store_summary: pl.DataFrame) -> dict[tuple[str, int], dict]:
-    """Look up what is on disk for an instrument: (bar size, conId) -> rows, first bar, last bar."""
-    return {(row['bar_size'], row['conId']): row for row in store_summary.iter_rows(named=True)}
-
-
 def successful_table(successful: list[CollectionOutcome], store_summary: pl.DataFrame) -> str:
-    stored = stored_ranges(store_summary)
+    # What is on disk, looked up by (bar size, conId): rows, first bar, last bar.
+    stored = {(row['bar_size'], row['conId']): row for row in store_summary.iter_rows(named=True)}
     rows = []
     for outcome in successful:
         on_disk = stored[(outcome.bar_size, outcome.instrument.con_id)]

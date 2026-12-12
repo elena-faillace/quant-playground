@@ -1,10 +1,22 @@
 """Tests for the retry loop of a collection run. No TWS: a stand-in function answers instead of IBKR."""
 
 from dataclasses import replace
+from datetime import datetime, timedelta, timezone
 
+from marketdata import collect
 from marketdata.collect import retry_unsuccessful
-from marketdata.runs.outcomes import CollectionOutcome, is_successful
+from marketdata.ibkr.session import ConnectionLost
 from marketdata.instruments.universe import Instrument
+from marketdata.runs.outcomes import CollectionOutcome, is_successful
+from marketdata.runs.run_lock import run_lock
+from marketdata.runs.run_log import (
+    FAILED,
+    SUCCEEDED,
+    FailedRequest,
+    RunRecord,
+    read_runs,
+)
+from marketdata.settings import Settings
 
 
 def instrument(symbol: str) -> Instrument:
@@ -89,15 +101,6 @@ def test_a_no_data_answer_is_retried_too():
 
 # ---- execute_run: one whole pass, with the IBKR part replaced by a stand-in ----
 
-from datetime import datetime, timezone  # noqa: E402
-
-from marketdata import collect  # noqa: E402
-from marketdata.ibkr.session import ConnectionLost  # noqa: E402
-from marketdata.runs.run_lock import run_lock  # noqa: E402
-from marketdata.runs.run_log import FAILED, SUCCEEDED, read_runs  # noqa: E402
-from marketdata.settings import Settings  # noqa: E402
-
-
 def settings_for(data_root) -> Settings:
     return Settings(host='gateway', port=4004, client_id=1, data_root=data_root)
 
@@ -146,3 +149,54 @@ def test_a_connection_lost_mid_pass_is_recorded_as_a_failed_run(tmp_path, monkey
 
     assert record.status == FAILED
     assert 'Lost connection to TWS/Gateway' in record.error
+
+
+def a_run(status, failures=(), started=datetime(2026, 12, 11, 23, 30, tzinfo=timezone.utc), seconds=252):
+    return RunRecord('scheduled', started, started + timedelta(seconds=seconds), status,
+                     requests=135, successful=135 - len(failures), retry_rounds=0,
+                     failures=tuple(failures), summary='')
+
+
+def test_the_finish_line_of_a_clean_run_says_how_long_and_how_many():
+    assert collect.finish_line(a_run('succeeded')) == 'Run succeeded in 4m12s: 135 of 135 requests successful.'
+
+
+def test_the_finish_line_says_when_a_leftover_error_means_another_try():
+    run = a_run('partial', [FailedRequest('GLD', '1d', 'error', 6, 'boom')])
+
+    assert 'will try again' in collect.finish_line(run)
+
+
+def test_the_finish_line_does_not_promise_another_try_for_answers_that_will_not_change():
+    run = a_run('partial', [FailedRequest('XPT', '1d', 'no_data', 1, '')])
+
+    assert 'will try again' not in collect.finish_line(run)
+
+
+def test_a_failed_run_says_it_will_be_tried_again():
+    assert collect.finish_line(a_run('failed', seconds=5)) == (
+        'Run failed after 5s. It counts as not done, so the next hourly check will try again.'
+    )
+
+
+def test_an_unreachable_gateway_is_logged_as_one_line_without_a_traceback(tmp_path, monkeypatch, caplog):
+    def gateway_disappears(settings):
+        raise ConnectionLost()
+    monkeypatch.setattr(collect, 'collect_everything', gateway_disappears)
+
+    collect.execute_run(settings_for(tmp_path), trigger='scheduled')
+
+    errors = [record for record in caplog.records if record.levelname == 'ERROR']
+    assert len(errors) == 1
+    assert errors[0].exc_info is None
+
+
+def test_an_unexpected_error_is_logged_with_its_traceback(tmp_path, monkeypatch, caplog):
+    def a_bug(settings):
+        raise ValueError('a bug')
+    monkeypatch.setattr(collect, 'collect_everything', a_bug)
+
+    collect.execute_run(settings_for(tmp_path), trigger='scheduled')
+
+    errors = [record for record in caplog.records if record.levelname == 'ERROR']
+    assert errors[0].exc_info is not None

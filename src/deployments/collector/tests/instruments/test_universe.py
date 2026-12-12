@@ -3,8 +3,11 @@
 import polars as pl
 import pytest
 import yaml
-
-from marketdata.instruments.universe import UNIVERSE_PATH, load_universe, write_contracts
+from marketdata.instruments.universe import (
+    UNIVERSE_PATH,
+    load_universe,
+    write_contracts,
+)
 
 SPY = {
     'symbol': 'SPY', 'conId': 756733, 'secType': 'STK', 'exchange': 'ARCA', 'currency': 'USD',

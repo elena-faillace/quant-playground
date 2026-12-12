@@ -8,14 +8,9 @@ and its name is the container's. The format and level are set in config.py.
 import logging
 import sys
 import time
-from datetime import datetime, timezone
 from typing import TextIO
 
 from marketdata.config import IBAPI_LOG_LEVEL, LOG_DATE_FORMAT, LOG_FORMAT
-
-
-def utc_now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 class UtcFormatter(logging.Formatter):

@@ -3,8 +3,14 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-
-from marketdata.runs.schedule import describe, latest_run_before, next_check, next_run_after, parse_schedule, run_is_due
+from marketdata.runs.schedule import (
+    describe,
+    latest_run_before,
+    next_check,
+    next_run_after,
+    parse_schedule,
+    run_is_due,
+)
 
 WEEKDAYS_AT_2330 = parse_schedule('23:30', 'mon,tue,wed,thu,fri', 'Europe/London')
 

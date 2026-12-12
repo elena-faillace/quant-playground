@@ -22,7 +22,6 @@ from marketdata.config import (
 )
 
 
-
 @dataclass(frozen=True)
 class Settings:
     host: str

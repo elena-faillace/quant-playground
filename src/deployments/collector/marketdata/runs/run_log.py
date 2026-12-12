@@ -34,11 +34,12 @@ class RunRecord:
     started_at: datetime          # UTC
     finished_at: datetime         # UTC
     status: str                   # succeeded, partial (some requests still unsuccessful) or failed (could not run)
-    requests: int
-    successful: int
-    retry_rounds: int
-    failures: tuple[FailedRequest, ...]
-    summary: str                  # the same text the run printed
+    # The rest stays empty for a run that could not happen at all.
+    requests: int = 0
+    successful: int = 0
+    retry_rounds: int = 0
+    failures: tuple[FailedRequest, ...] = ()
+    summary: str = ''             # the same text the run printed
     error: str = ''               # why the whole run failed, if it did
 
 
@@ -66,10 +67,6 @@ def record_from_outcomes(
         failures=failures,
         summary=summary,
     )
-
-
-def failed_record(trigger: str, started_at: datetime, finished_at: datetime, error: str) -> RunRecord:
-    return RunRecord(trigger, started_at, finished_at, FAILED, 0, 0, 0, (), summary='', error=error)
 
 
 def record_to_json(record: RunRecord) -> str:

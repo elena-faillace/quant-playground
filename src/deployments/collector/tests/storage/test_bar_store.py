@@ -4,8 +4,6 @@ from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
 import pytest
-
-from marketdata.storage.schemas import BAR_SCHEMAS
 from marketdata.storage.bar_store import (
     bar_file_path,
     read_bars,
@@ -13,6 +11,7 @@ from marketdata.storage.bar_store import (
     validate_bars,
     write_bars,
 )
+from marketdata.storage.schemas import BAR_SCHEMAS
 
 CON_ID = 756733
 NIGHT_ONE = datetime(2026, 11, 27, 22, 30, tzinfo=timezone.utc)

@@ -10,11 +10,19 @@ import logging
 import signal
 import sys
 import time
+from datetime import datetime, timezone
 
 from marketdata.collect import execute_run
-from marketdata.logging_setup import configure_logging, utc_now
+from marketdata.config import CHECK_EVERY_SECONDS
+from marketdata.logging_setup import configure_logging
 from marketdata.runs.run_log import newest_done_run_start
-from marketdata.runs.schedule import describe, next_check, parse_schedule, run_is_due
+from marketdata.runs.schedule import (
+    describe,
+    latest_run_before,
+    next_check,
+    parse_schedule,
+    run_is_due,
+)
 from marketdata.settings import load_settings
 
 logger = logging.getLogger(__name__)
@@ -29,10 +37,23 @@ def main() -> int:
     configure_logging(settings.log_level)
     schedule = parse_schedule(settings.schedule_time, settings.schedule_days, settings.schedule_timezone)
 
-    while True:
-        if run_is_due(schedule, newest_done_run_start(settings.data_root), utc_now()):
-            execute_run(settings, trigger='scheduled')
+    logger.info(
+        f'Service started. Schedule: {settings.schedule_days} at {settings.schedule_time} {settings.schedule_timezone}; '
+        f'checking every {CHECK_EVERY_SECONDS // 60} min; data folder {settings.data_root}'
+    )
 
-        wake_at = next_check(schedule, utc_now())
+    while True:
+        now = datetime.now(timezone.utc)
+        newest_done = newest_done_run_start(settings.data_root)
+        latest_due = describe(schedule, latest_run_before(schedule, now))
+        if run_is_due(schedule, newest_done, now):
+            last_done = f'{newest_done:%Y-%m-%d %H:%M} UTC' if newest_done else 'none yet'
+            logger.info(f'Latest scheduled run ({latest_due}) is not done (last done run: {last_done}): collecting now')
+            execute_run(settings, trigger='scheduled')
+        else:
+            logger.info(f'Latest scheduled run ({latest_due}) is done: nothing to collect')
+
+        now = datetime.now(timezone.utc)    # the run above may have taken minutes
+        wake_at = next_check(schedule, now)
         logger.info(f'Next check: {describe(schedule, wake_at)}')
-        time.sleep(max(0.0, (wake_at - utc_now()).total_seconds()))
+        time.sleep(max(0.0, (wake_at - now).total_seconds()))

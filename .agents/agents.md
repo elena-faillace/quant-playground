@@ -7,6 +7,7 @@ Quant Playground
 Use PEP 8 python best coding practices.
 Prefer plain functions. Use a frozen dataclass when a record is clearer with named fields. Use a class only where a library requires it (the ibapi session in `ib_session.py`).
 Imports at the top of the file.
+Do not extract a function that is called once, unless its name states a rule the reader needs or it is tested on its own. Prefer a short comment over a helper.
 Prioritise readability and simplicity: short functions, names that read like the sentence they implement, and a docstring on every module saying why it exists.
 
 ## Error Handling

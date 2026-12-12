@@ -22,12 +22,8 @@ import logging
 import time
 from collections.abc import Callable
 from datetime import datetime, timezone
-from functools import partial
 from pathlib import Path
 
-from marketdata.storage.schemas import BarSize
-from marketdata.storage.bar_store import summarise_store, write_bars
-from marketdata.ibkr.bars import bars_to_frame
 from marketdata.config import (
     FAILED_STATUSES,
     MAX_RETRY_ROUNDS,
@@ -35,7 +31,9 @@ from marketdata.config import (
     UNIVERSE_PATH,
     WAIT_BETWEEN_ROUNDS_SECONDS,
 )
+from marketdata.ibkr.bars import bars_to_frame
 from marketdata.ibkr.session import (
+    GatewayUnavailable,
     HistoryResult,
     IBSession,
     fetch_history,
@@ -43,13 +41,21 @@ from marketdata.ibkr.session import (
     is_no_data_answer,
     is_permission_refusal,
 )
+from marketdata.instruments.universe import Instrument, load_universe, write_contracts
 from marketdata.logging_setup import configure_logging
 from marketdata.runs.outcomes import CollectionOutcome, is_successful
 from marketdata.runs.report import format_progress_line, format_summary
 from marketdata.runs.run_lock import RunAlreadyInProgress, run_lock
-from marketdata.runs.run_log import FAILED, RunRecord, failed_record, record_from_outcomes, write_run
+from marketdata.runs.run_log import (
+    FAILED,
+    RunRecord,
+    is_done,
+    record_from_outcomes,
+    write_run,
+)
 from marketdata.settings import Settings, load_settings
-from marketdata.instruments.universe import Instrument, load_universe, write_contracts
+from marketdata.storage.bar_store import summarise_store, write_bars
+from marketdata.storage.schemas import BarSize
 
 logger = logging.getLogger(__name__)
 
@@ -91,19 +97,6 @@ def collect_bars(
     return outcome
 
 
-def collect_all(session: IBSession, instruments: list[Instrument], data_root: Path) -> list[CollectionOutcome]:
-    return [
-        collect_bars(session, instrument, bar_size, data_root)
-        for instrument in instruments
-        for bar_size in instrument.bar_sizes
-    ]
-
-
-def collect_again(outcome: CollectionOutcome, session: IBSession, data_root: Path) -> CollectionOutcome:
-    """Repeat an unsuccessful request, counting the extra attempt."""
-    return collect_bars(session, outcome.instrument, outcome.bar_size, data_root, attempts=outcome.attempts + 1)
-
-
 def retry_unsuccessful(
     outcomes: list[CollectionOutcome],
     try_again: Callable[[CollectionOutcome], CollectionOutcome],
@@ -121,25 +114,42 @@ def retry_unsuccessful(
     return outcomes, rounds_used
 
 
-def run_collection(
-    session: IBSession, instruments: list[Instrument], data_root: Path
-) -> tuple[list[CollectionOutcome], int]:
-    """Collect every instrument, then retry the unsuccessful ones. Returns the outcomes and the rounds used."""
-    outcomes = collect_all(session, instruments, data_root)
-    return retry_unsuccessful(outcomes, partial(collect_again, session=session, data_root=data_root))
-
-
 def collect_everything(settings: Settings) -> tuple[list[CollectionOutcome], int]:
     """Connect to IBKR and run the whole pass. Returns the outcomes and the retry rounds used."""
     instruments = load_universe(UNIVERSE_PATH)
     write_contracts(instruments, settings.data_root)
+
     with ib_session(settings) as session:
-        return run_collection(session, instruments, settings.data_root)
+        outcomes = [
+            collect_bars(session, instrument, bar_size, settings.data_root)
+            for instrument in instruments
+            for bar_size in instrument.bar_sizes
+        ]
+        # Asking again repeats the same request, counting the extra attempt.
+        return retry_unsuccessful(
+            outcomes,
+            lambda outcome: collect_bars(
+                session, outcome.instrument, outcome.bar_size, settings.data_root, attempts=outcome.attempts + 1
+            ),
+        )
 
 
 def utc_now_to_the_second() -> datetime:
     """Run records keep whole seconds, so what is written is exactly what is read back."""
     return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def finish_line(record: RunRecord) -> str:
+    """One line saying how the run ended, and what that means for the next hourly check."""
+    minutes, seconds = divmod(int((record.finished_at - record.started_at).total_seconds()), 60)
+    took = f'{minutes}m{seconds:02d}s' if minutes else f'{seconds}s'
+    if record.status == FAILED:
+        line = f'Run failed after {took}.'
+    else:
+        line = f'Run {record.status} in {took}: {record.successful} of {record.requests} requests successful.'
+    if not is_done(record):
+        line += ' It counts as not done, so the next hourly check will try again.'
+    return line
 
 
 def execute_run(settings: Settings, trigger: str) -> RunRecord | None:
@@ -151,17 +161,24 @@ def execute_run(settings: Settings, trigger: str) -> RunRecord | None:
     started_at = utc_now_to_the_second()
     try:
         with run_lock(settings.data_root):
+            logger.info(f'Run started (trigger: {trigger})')
             try:
                 outcomes, retry_rounds = collect_everything(settings)
             except Exception as error:
-                logger.exception('The collection pass failed')
-                record = failed_record(trigger, started_at, utc_now_to_the_second(), f'{type(error).__name__}: {error}')
+                if isinstance(error, GatewayUnavailable):
+                    logger.error(f'Run failed: {error}')            # expected now and then: one line is enough
+                else:
+                    logger.exception('Run failed unexpectedly')     # a bug: keep the traceback
+                record = RunRecord(
+                    trigger, started_at, utc_now_to_the_second(), FAILED, error=f'{type(error).__name__}: {error}'
+                )
             else:
                 finished_at = utc_now_to_the_second()
                 summary = format_summary(outcomes, summarise_store(settings.data_root), finished_at, retry_rounds)
                 logger.info(summary)
                 record = record_from_outcomes(trigger, started_at, finished_at, outcomes, retry_rounds, summary)
             write_run(record, settings.data_root)
+            logger.info(finish_line(record))
     except RunAlreadyInProgress as other_run:
         logger.warning(f'Skipped: {other_run}')
         return None

@@ -25,7 +25,6 @@ from ibapi.common import BarData
 from ibapi.contract import Contract
 from ibapi.wrapper import EWrapper
 
-from marketdata.storage.schemas import BarSize
 from marketdata.config import (
     CONNECT_TIMEOUT_SECONDS,
     INCLUDE_OUTSIDE_REGULAR_HOURS,
@@ -34,8 +33,9 @@ from marketdata.config import (
     WAIT_AFTER_PACING_VIOLATION_SECONDS,
     WAIT_BEFORE_RETRY_SECONDS,
 )
-from marketdata.settings import Settings
 from marketdata.instruments.universe import Instrument
+from marketdata.settings import Settings
+from marketdata.storage.schemas import BarSize
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +62,11 @@ NO_REPLY = IBError(code=0, message='timeout - no reply from TWS')
 CONNECTIVITY_CODES = {1100, 1101, 1102}    # IBKR's link to the Gateway lost / restored: IBKR usually restores it itself
 
 
-class ConnectionLost(RuntimeError):
+class GatewayUnavailable(RuntimeError):
+    """We cannot talk to TWS/Gateway. Expected from time to time, so it is logged as one line, not a traceback."""
+
+
+class ConnectionLost(GatewayUnavailable):
     """The connection to TWS/Gateway closed in the middle of a pass. The pass cannot go on."""
 
     def __init__(self):
@@ -185,7 +189,7 @@ def ib_session(settings: Settings) -> Generator[IBSession]:
     threading.Thread(target=session.run, daemon=True).start()
     try:
         if not session.ready.wait(CONNECT_TIMEOUT_SECONDS):
-            raise RuntimeError('No response from TWS/Gateway: is it running, logged in, with API access enabled?')
+            raise GatewayUnavailable('No response from TWS/Gateway: is it running, logged in, with API access enabled?')
         yield session
     finally:
         session.disconnect()
@@ -208,6 +212,7 @@ def fetch_history(session: IBSession, instrument: Instrument, duration: str, bar
 
     if result.error and is_worth_retrying(result.error):
         pause = WAIT_AFTER_PACING_VIOLATION_SECONDS if is_pacing_violation(result.error) else WAIT_BEFORE_RETRY_SECONDS
+        logger.info(f'{instrument.symbol} {bar_size}: {result.error.message}. Asking again in {pause}s')
         time.sleep(pause)
         result = session.request_history(contract, instrument.series, duration, bar_size)
     return result

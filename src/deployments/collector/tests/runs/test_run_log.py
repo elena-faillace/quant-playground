@@ -2,19 +2,19 @@
 
 from datetime import datetime, timezone
 
+from marketdata.instruments.universe import Instrument
 from marketdata.runs.outcomes import CollectionOutcome
 from marketdata.runs.run_log import (
     FAILED,
     PARTIAL,
     SUCCEEDED,
-    failed_record,
+    RunRecord,
     is_done,
     newest_done_run_start,
     read_runs,
     record_from_outcomes,
     write_run,
 )
-from marketdata.instruments.universe import Instrument
 
 STARTED = datetime(2026, 12, 11, 23, 30, 4, tzinfo=timezone.utc)
 FINISHED = datetime(2026, 12, 11, 23, 34, 40, tzinfo=timezone.utc)
@@ -79,7 +79,7 @@ def test_no_temporary_files_are_left_behind(tmp_path):
 
 
 def test_a_failed_run_keeps_the_error_and_does_not_count_for_catch_up(tmp_path):
-    write_run(failed_record('scheduled', STARTED, FINISHED, 'RuntimeError: No response from TWS/Gateway'), tmp_path)
+    write_run(RunRecord('scheduled', STARTED, FINISHED, FAILED, error='RuntimeError: No response from TWS/Gateway'), tmp_path)
 
     assert read_runs(tmp_path)[0].status == FAILED
     assert newest_done_run_start(tmp_path) is None
@@ -87,7 +87,7 @@ def test_a_failed_run_keeps_the_error_and_does_not_count_for_catch_up(tmp_path):
 
 def test_the_newest_usable_run_is_the_latest_one_that_collected(tmp_path):
     good = run_started_at(STARTED, [outcome('SPY')])
-    later_failure = failed_record('scheduled', datetime(2026, 12, 14, 23, 30, tzinfo=timezone.utc), FINISHED, 'boom')
+    later_failure = RunRecord('scheduled', datetime(2026, 12, 14, 23, 30, tzinfo=timezone.utc), FINISHED, FAILED, error='boom')
     write_run(good, tmp_path)
     write_run(later_failure, tmp_path)
 
@@ -103,7 +103,7 @@ def test_a_run_is_done_unless_it_failed_or_left_an_error():
     clean = run_started_at(STARTED, [outcome('SPY')])
     answered = run_started_at(STARTED, [outcome('SPY'), outcome('XPT', 'no_data'), outcome('PAL', 'refused')])
     left_an_error = run_started_at(STARTED, [outcome('SPY'), outcome('GLD', 'error', 'boom')])
-    could_not_run = failed_record('scheduled', STARTED, FINISHED, 'boom')
+    could_not_run = RunRecord('scheduled', STARTED, FINISHED, FAILED, error='boom')
 
     assert [is_done(run) for run in (clean, answered, left_an_error, could_not_run)] == [True, True, False, False]
 

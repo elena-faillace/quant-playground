@@ -43,7 +43,9 @@ RUN full_version=$(curl -fsSL "${GATEWAY_INSTALLER_URL}/version.json" | sed -E '
 
 COPY src/deployments/gateway/ibc-config.ini.template /opt/ibc-config.ini.template
 COPY src/deployments/gateway/entrypoint.sh /opt/entrypoint.sh
-RUN chmod +x /opt/entrypoint.sh && mkdir -p /home/ibkr/tws-settings && chown -R ibkr /home/ibkr /opt/Jts
+# /tmp/.X11-unix is where the virtual screen puts its socket; it must exist with these permissions
+# or Xvfb prints a harmless but alarming error at every start.
+RUN chmod +x /opt/entrypoint.sh && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix && mkdir -p /home/ibkr/tws-settings && chown -R ibkr /home/ibkr /opt/Jts
 
 USER ibkr
 # Where the Gateway keeps its own settings (jts.ini); mount a volume here to keep them across restarts.

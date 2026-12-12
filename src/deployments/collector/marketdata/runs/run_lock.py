@@ -15,6 +15,7 @@ from pathlib import Path
 
 from marketdata.config import LOCK_FILE
 
+
 class RunAlreadyInProgress(Exception):
     """Another pass holds the lock. `since` is the UTC time it wrote when it started."""
 

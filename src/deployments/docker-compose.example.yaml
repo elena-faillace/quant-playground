@@ -27,7 +27,7 @@ services:
     environment:
       IB_USERID: CHANGE_ME          # IBKR paper-trading user name
       IB_PASSWORD: CHANGE_ME        # IBKR paper-trading password
-      TZ: Europe/London
+      TZ: UTC                       # IBC's log times and the auto-restart time below are in UTC
       AUTO_RESTART_TIME: "04:00 AM"
       JAVA_HEAP_MB: "768"
     volumes:
