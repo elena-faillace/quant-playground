@@ -6,7 +6,7 @@
 #
 # Everything else is filled in, with no .env file.
 #
-# Nothing is built on the NAS: both images are built on the laptop by release.sh and pulled
+# Nothing is built on the NAS: the three images are built on the laptop by release.sh and pulled
 # from GitHub's registry.
 #
 # In the UGREEN Docker app: create a Project from the folder holding this file and start it.
@@ -14,13 +14,21 @@
 # running: it collects at the scheduled time on the days below (and every hour it checks whether the
 # latest scheduled run is done, so a failed or missed run is tried again within the hour). Each run leaves a record in <data folder>/meta/collector_runs/.
 # For a one-off pass, open a terminal in the collector container and run: collect-bars
-# To update: set the version in both image lines below, then recreate the project.
+# The API container serves the stored data on port 8000 of the NAS (open it over Tailscale, and never
+# forward the port on the router: the API has no login of its own). Open /docs on it to see every endpoint.
+# To update: set the version in all three image lines below, then recreate the project.
 
 name: quant-playground
 
+# The schedule is written once and used by the collector (to run) and the API (to say whether it is done).
+x-schedule: &schedule
+  SCHEDULE_TIME: "23:30"        # when to collect, in SCHEDULE_TIMEZONE
+  SCHEDULE_DAYS: "mon,tue,wed,thu,fri"
+  SCHEDULE_TIMEZONE: Europe/London   # used only for the two lines above; everything written is UTC
+
 services:
   gateway:
-    image: ghcr.io/elena-faillace/quant-gateway:0.2.0
+    image: ghcr.io/elena-faillace/quant-gateway:0.3.0
     container_name: quant-gateway
     init: true
     restart: unless-stopped
@@ -36,7 +44,7 @@ services:
     # No published ports: only containers on this compose network can reach gateway:4004.
 
   collector:
-    image: ghcr.io/elena-faillace/quant-collector:0.2.0
+    image: ghcr.io/elena-faillace/quant-collector:0.3.0
     container_name: quant-collector
     restart: unless-stopped        # a service: it waits for the next scheduled run
     user: "1000:10"                 # the NAS user and group that own the data folder (`id`)
@@ -46,9 +54,7 @@ services:
       IBKR_CLIENT_ID: "1"
       DATA_ROOT: /data
       PYTHONUNBUFFERED: "1"         # show progress lines in the log as they happen
-      SCHEDULE_TIME: "23:30"        # when to collect, in SCHEDULE_TIMEZONE
-      SCHEDULE_DAYS: "mon,tue,wed,thu,fri"
-      SCHEDULE_TIMEZONE: Europe/London   # used only for the two lines above; everything written is UTC
+      <<: *schedule
       LOG_LEVEL: INFO               # WARNING hides IBKR's informational notices
       TZ: UTC
     volumes:
@@ -57,6 +63,29 @@ services:
       gateway:
         condition: service_healthy
     mem_limit: 512m
+
+  api:
+    image: ghcr.io/elena-faillace/quant-api:0.3.0
+    container_name: quant-api
+    restart: unless-stopped
+    user: "1000:10"                 # same as the collector
+    environment:
+      DATA_ROOT: /data
+      API_PORT: "8000"
+      <<: *schedule
+      LOG_LEVEL: INFO
+      TZ: UTC
+    ports:
+      - "8000:8000"
+    volumes:
+      - /volume1/CHANGE_ME/market-data:/data   # the same data folder as the collector
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    mem_limit: 1g
+    # No depends_on: it serves the stored files even while the Gateway or the collector is down.
 
 volumes:
   gateway-settings:

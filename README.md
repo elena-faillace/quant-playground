@@ -23,19 +23,19 @@ Nothing is built on the NAS. Images are built on the laptop and pulled from GitH
 **On the laptop**, once: install OrbStack, create a GitHub token with `write:packages`, run `docker login ghcr.io -u <github user>` and `export GITHUB_OWNER=<github user, lower case>`. Then for each release:
 
 ```
-./src/deployments/release.sh 0.1.0     # build both amd64 images, push, tag (needs a clean git tree)
+./src/deployments/release.sh 0.1.0     # build the three amd64 images, push, tag (needs a clean git tree)
 git push origin main v0.1.0
 ```
 
 **On the NAS** (UGREEN Docker app):
 
-1. The images must be pullable: set both packages to public on GitHub for the pull, or log the NAS in to `ghcr.io`.
+1. The images must be pullable: set all three packages to public on GitHub for the pull, or log the NAS in to `ghcr.io`.
 2. In the Files app create a project folder (e.g. `/volume2/docker/quant-playground`) and the data folder `/volume1/<share>/market-data` (the path in the compose file).
 3. Copy `docker-compose.example.yaml` into the project folder as `docker-compose.yml` (git ignores that name) and replace every `CHANGE_ME`: the IBKR paper login and the data folder. Check the image versions and the `user:` (uid and gid from `id` on the NAS).
 4. Close TWS on the laptop: only one session per paper login can be active.
 5. Create a Project from the folder and start it. The gateway logs in; once it is healthy the collector stays running and collects at the scheduled time on weekdays (`SCHEDULE_*` in the compose file), and checks every hour whether the latest scheduled run is done: if the container was down, or the run failed (for example the Gateway was not logged in, or the connection dropped mid-run), it collects again at the next check. Each run leaves a record in `<data folder>/meta/collector_runs/`. For a one-off pass, run `collect-bars` in the collector container's terminal.
 
-To update, set the new version in both image lines and recreate the project. If the Gateway needs a manual login, use `docker-compose.vnc.yml` (see that file).
+To update, set the new version in all three image lines and recreate the project. If the Gateway needs a manual login, use `docker-compose.vnc.yml` (see that file).
 
 ## Connect from the laptop without the TWS app
 
@@ -48,6 +48,19 @@ uv run pytest
 ```
 
 The tests need no TWS connection.
+
+## Read the data through the API
+
+`market-api` serves what the collector stored (`uv run market-api` on the laptop; the `api` container on the NAS, port 8000, reached over Tailscale). `/docs` lists every endpoint.
+
+```python
+import polars as pl
+base = 'http://<nas tailscale address>:8000'
+bars = pl.read_parquet(f'{base}/bars/1min?symbol=SPY&symbol=QQQ&start=2026-12-01')   # complete, never truncated
+runs = pl.DataFrame(requests.get(f'{base}/runs?limit=5').json())                      # did the collector run?
+```
+
+`/runs/status` says whether the latest scheduled run is done, by the same rule the collector's service uses.
 
 ## Where to start reading
 

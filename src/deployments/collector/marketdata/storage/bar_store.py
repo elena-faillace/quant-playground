@@ -103,19 +103,24 @@ def write_bars(frame: pl.DataFrame, bar_size: BarSize, data_root: Path) -> list[
 def read_bars(
     data_root: Path,
     bar_size: BarSize,
-    con_id: int | None = None,
+    con_ids: list[int] | None = None,
     since: date | datetime | None = None,
+    until: date | datetime | None = None,
 ) -> pl.LazyFrame:
     """Lazily read stored bars; filters are pushed down so unneeded files are skipped.
 
-    `since` is a `date` for daily bars and a timezone-aware `datetime` for minute bars.
+    `since` and `until` are both inclusive. Each is a `date` for daily bars and a
+    timezone-aware `datetime` for minute bars.
     """
     all_files = bars_directory(data_root, bar_size) / '**' / '*.parquet'
     bars = pl.scan_parquet(str(all_files), hive_partitioning=True)
-    if con_id is not None:
-        bars = bars.filter(pl.col('conId') == con_id)
+    key = pl.col(KEY_COLUMN[bar_size])
+    if con_ids is not None:
+        bars = bars.filter(pl.col('conId').is_in(con_ids))
     if since is not None:
-        bars = bars.filter(pl.col(KEY_COLUMN[bar_size]) >= since)
+        bars = bars.filter(key >= since)
+    if until is not None:
+        bars = bars.filter(key <= until)
     return bars
 
 

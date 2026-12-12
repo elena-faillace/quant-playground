@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build both images for the NAS (linux/amd64), push them to GitHub's registry, tag the commit.
+# Build the three images for the NAS (linux/amd64), push them to GitHub's registry, tag the commit.
 #
 #   ./src/deployments/release.sh 0.1.0
 #
@@ -19,7 +19,7 @@ if [ -n "$(git status --porcelain)" ]; then
     exit 1
 fi
 
-for service in collector gateway; do
+for service in collector gateway api; do
     image="ghcr.io/${GITHUB_OWNER}/quant-${service}:${VERSION}"
     echo "Building and pushing ${image}"
     docker buildx build --platform linux/amd64 \
@@ -28,4 +28,4 @@ for service in collector gateway; do
 done
 
 git tag "v${VERSION}"
-echo "Done. Tagged v${VERSION}. On the NAS: set version ${VERSION} in both image lines of docker-compose.yml and recreate the project."
+echo "Done. Tagged v${VERSION}. On the NAS: set version ${VERSION} in all three image lines of docker-compose.yml and recreate the project."

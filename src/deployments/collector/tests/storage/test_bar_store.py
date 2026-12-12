@@ -61,7 +61,7 @@ def minute_bars(first_minute: datetime, minutes: int, fetched_at: datetime, con_
 
 
 def stored_daily_bars(data_root) -> pl.DataFrame:
-    return read_bars(data_root, '1d', con_id=CON_ID).collect().sort('date')
+    return read_bars(data_root, '1d', con_ids=[CON_ID]).collect().sort('date')
 
 
 def test_bars_survive_a_write_and_read(tmp_path):
@@ -157,3 +157,20 @@ def test_reading_since_a_date_skips_older_bars(tmp_path):
     recent = read_bars(tmp_path, '1d', since=date(2026, 11, 26)).collect()
 
     assert recent['date'].to_list() == [date(2026, 11, 26), date(2026, 11, 27)]
+
+
+def test_reading_until_a_date_skips_newer_bars(tmp_path):
+    write_bars(daily_bars(date(2026, 11, 23), 5, NIGHT_ONE), '1d', tmp_path)
+
+    older = read_bars(tmp_path, '1d', until=date(2026, 11, 24)).collect()
+
+    assert older['date'].to_list() == [date(2026, 11, 23), date(2026, 11, 24)]
+
+
+def test_reading_several_instruments_at_once(tmp_path):
+    for con_id in (1, 2, 3):
+        write_bars(daily_bars(date(2026, 11, 23), 1, NIGHT_ONE, con_id=con_id), '1d', tmp_path)
+
+    chosen = read_bars(tmp_path, '1d', con_ids=[1, 3]).collect()
+
+    assert sorted(chosen['conId'].to_list()) == [1, 3]

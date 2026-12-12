@@ -5,6 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "api",
     "collector",
     "alpaca-py>=0.43.5",
     "nautilus-ibapi>=10.46.1",
@@ -17,6 +18,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18",
     "ipykernel>=7.3.0",
     "pytest>=9.2.0",
 ]
@@ -27,15 +29,17 @@ quant-playground = "quant_playground:main"
 # so `uv run collect-bars` works from the repo root as before.
 collect-bars = "marketdata.collect:main"
 collector-service = "marketdata.service:main"
+market-api = "api_data.app:main"
 
 [tool.uv.workspace]
-members = ["src/deployments/collector"]
+members = ["src/deployments/collector", "src/deployments/api"]
 
 [tool.uv.sources]
+api = { workspace = true }
 collector = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["src/deployments/collector/tests"]
+testpaths = ["src/deployments/collector/tests", "src/deployments/api/tests"]
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
