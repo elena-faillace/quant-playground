@@ -1,6 +1,7 @@
 """Tests for the API, on a data folder filled by the collector's own writers."""
 
 import io
+import tempfile
 from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
@@ -177,3 +178,29 @@ def test_minute_bounds_in_another_time_zone_are_converted_to_utc(client, tmp_pat
     response = client.get('/bars/1min', params={'start': '2026-12-01T15:31:00+01:00'})
 
     assert bars_from(response)['ts'].dt.minute().to_list() == [31, 32]
+
+
+def test_a_failed_bars_request_leaves_no_temporary_file(client, stored_bars, tmp_path, monkeypatch):
+    temporary_folder = tmp_path / 'temporary'
+    temporary_folder.mkdir()
+    monkeypatch.setattr(tempfile, 'tempdir', str(temporary_folder))
+
+    def fail(self, path, *args, **kwargs):
+        raise OSError('disk full')
+
+    monkeypatch.setattr(pl.LazyFrame, 'sink_parquet', fail)
+
+    with pytest.raises(OSError, match='disk full'):
+        client.get('/bars/1d')
+
+    assert list(temporary_folder.iterdir()) == []
+
+
+def test_a_plain_date_bound_on_minute_bars_means_midnight_utc(client, tmp_path):
+    moments = [datetime(2026, 12, 1, 23, 59, tzinfo=timezone.utc), datetime(2026, 12, 2, 0, 1, tzinfo=timezone.utc)]
+    write_bars(minute_bars(SPY, moments), '1min', tmp_path)
+
+    response = client.get('/bars/1min', params={'start': '2026-12-02'})
+
+    assert response.status_code == 200
+    assert bars_from(response)['ts'].to_list() == [moments[1]]

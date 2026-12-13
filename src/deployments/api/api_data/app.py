@@ -110,7 +110,11 @@ def bars(
     ).sort('conId', KEY_COLUMN[bar_size])
     file_descriptor, answer_path = tempfile.mkstemp(suffix='.parquet')
     os.close(file_descriptor)
-    selection.sink_parquet(answer_path)
+    try:
+        selection.sink_parquet(answer_path)
+    except Exception:
+        os.remove(answer_path)      # the response that would have deleted it is never sent
+        raise
     return FileResponse(
         answer_path,
         media_type='application/vnd.apache.parquet',
