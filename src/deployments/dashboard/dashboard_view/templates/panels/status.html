@@ -1,0 +1,78 @@
+{% set latest = runs[0] if runs else none %}
+{% set done = status.latest_scheduled_run_is_done %}
+{% macro result(run) %}<span class="result" data-state="{{ {'succeeded': 'ok', 'partial': 'warn', 'failed': 'bad'}[run.status] }}">{{ run.status|capitalize }}</span>{% endmacro %}
+
+<section class="verdict" data-state="{{ 'ok' if done else 'warn' }}">
+  <span class="lamp" aria-hidden="true"></span>
+  <div>
+    <h1>{{ 'Up to date' if done else 'Nightly run not done' }}</h1>
+    <p>The run due {{ status.latest_scheduled_run|when }} UTC
+      {{ 'is done.' if done else 'has not completed. The collector tries again within the hour.' }}</p>
+  </div>
+</section>
+
+<dl class="facts">
+  <div>
+    <dt>Latest run</dt>
+    {% if latest %}
+    <dd>{{ result(latest) }} {{ latest.started_at|when }}</dd>
+    <dd class="detail">{{ latest.successful }} of {{ latest.requests }} requests in {{ latest|took }}</dd>
+    {% else %}
+    <dd>None yet</dd>
+    {% endif %}
+  </div>
+  <div>
+    <dt>Last full collection</dt>
+    <dd>{{ status.newest_done_run|when }}</dd>
+  </div>
+  <div>
+    <dt>Next run due</dt>
+    <dd>{{ status.next_scheduled_run|when }}</dd>
+  </div>
+</dl>
+
+{% if latest and latest.error %}
+<p class="problem">{{ latest.error }}</p>
+{% endif %}
+
+{% if latest and latest.failures %}
+<h2>Unsuccessful requests in the latest run</h2>
+<div class="scroll">
+  <table>
+    <thead><tr><th>Symbol</th><th>Bars</th><th>Status</th><th class="narrow-hide">Tries</th><th>Message</th></tr></thead>
+    <tbody>
+      {% for failure in latest.failures %}
+      <tr>
+        <td>{{ failure.symbol }}</td><td>{{ failure.bar_size }}</td><td>{{ failure.status }}</td>
+        <td class="narrow-hide">{{ failure.attempts }}</td><td>{{ failure.message }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<h2>Recent runs</h2>
+{% if runs %}
+<div class="scroll">
+  <table>
+    <thead><tr><th>Started</th><th>Result</th><th>Requests</th><th class="narrow-hide">Took</th><th class="narrow-hide">What</th></tr></thead>
+    <tbody>
+      {% for run in runs %}
+      <tr>
+        <td>{{ run.started_at|when }}</td>
+        <td>{{ result(run) }}</td>
+        <td>{{ run.successful }}/{{ run.requests }}</td>
+        <td class="narrow-hide">{{ run|took }}</td>
+        <td class="narrow-hide">
+          {% if run.request.full_collection %}Full collection{% else %}{{ run.request.symbols|join(', ') or 'all symbols' }}, {{ run.request.bar_sizes|join(', ') or 'all bar sizes' }}{% endif %}
+          ({{ run.trigger }})
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">No runs recorded yet: the collector has not run.</p>
+{% endif %}

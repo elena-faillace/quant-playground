@@ -1,0 +1,12 @@
+{# Shown instead of a page or a panel when the data API cannot answer. `layout` is base.html or bare.html. #}
+{% extends layout %}
+{% block title %}Data unavailable{% endblock %}
+{% block content %}
+<section class="verdict" data-state="bad">
+  <span class="lamp" aria-hidden="true"></span>
+  <div>
+    <h1>Data unavailable</h1>
+    <p>{{ message }}</p>
+  </div>
+</section>
+{% endblock %}

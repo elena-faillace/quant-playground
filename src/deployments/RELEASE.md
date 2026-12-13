@@ -1,6 +1,6 @@
 # How to release
 
-A release builds the three images (`quant-collector`, `quant-gateway`, `quant-api`) on the laptop, pushes them to
+A release builds the four images (`quant-collector`, `quant-gateway`, `quant-api`, `quant-dashboard`) on the laptop, pushes them to
 GitHub's registry under one version number, and updates the project on the NAS. Nothing is built
 on the NAS.
 
@@ -25,7 +25,7 @@ on the NAS.
    git push origin main v0.1.0
    ```
 
-   This builds the three `linux/amd64` images, pushes `ghcr.io/elena-faillace/quant-{collector,gateway,api}:0.1.0`
+   This builds the four `linux/amd64` images, pushes `ghcr.io/elena-faillace/quant-{collector,gateway,api,dashboard}:0.1.0`
    and tags the commit `v0.1.0`.
 
    For each of the three images `release.sh` runs this (shown for the collector), from the
@@ -37,11 +37,11 @@ on the NAS.
      -t ghcr.io/elena-faillace/quant-collector:0.1.0 --push .
    ```
 
-   The gateway and the API are the same with `gateway` or `api` in place of `collector`. `--platform linux/amd64`
+   The others are the same with `gateway`, `api` or `dashboard` in place of `collector`. `--platform linux/amd64`
    builds for the NAS's Intel CPU (your Mac is ARM, so OrbStack emulates it), and `--push`
    uploads the image instead of keeping it on the laptop.
 
-4. **Make all three packages pullable.** The NAS pulls anonymously, so on GitHub (profile, Packages, each
+4. **Make all four packages pullable.** The NAS pulls anonymously, so on GitHub (profile, Packages, each
    package, Package settings) set them to **Public** for the pull, then back to Private afterwards.
    The Gateway image contains IBKR's installer, so keep the public window short.
 
@@ -67,13 +67,13 @@ docker buildx build --platform linux/amd64 -f src/deployments/gateway/Dockerfile
    NAS user and group that own the data folder (`id`). This file stays on the NAS and is never
    committed.
 
-2. **Every release:** set the new version in **all three** image lines (`quant-gateway:<version>`,
-   `quant-collector:<version>`, `quant-api:<version>`). They must always match.
+2. **Every release:** set the new version in **all four** image lines (`quant-gateway:<version>`,
+   `quant-collector:<version>`, `quant-api:<version>`, `quant-dashboard:<version>`). They must always match.
 
 3. **Close TWS on the laptop.** Only one session per paper login can be active.
 
 4. **Recreate the project** from the folder holding the compose file. It pulls the images and
-   starts the Gateway and the API. The collector waits until the Gateway is healthy ("healthy" means logged
+   starts the Gateway, the API and the dashboard. The collector waits until the Gateway is healthy ("healthy" means logged
    in), then stays running: it collects at the scheduled time and checks every hour whether the
    latest scheduled run is done, so a missed or failed run is tried again within the hour. For a
    one-off pass, run `collect-bars` in the collector's terminal.

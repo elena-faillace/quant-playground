@@ -1,0 +1,162 @@
+"""The dashboard: its pages and page panels, built from the data API, and `dashboard-service`, the command that serves them.
+
+A page is plain HTML. It loads its panels from the routes under /panels with HTMX, so a panel can be
+refreshed on its own, and the charts are drawn in the browser by Plotly (static/app.js). Nothing here
+reads the data files: every number comes from the data API at API_URL.
+"""
+
+import io
+import logging
+import os
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Literal
+
+import httpx2 as httpx
+import polars as pl
+import uvicorn
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+HERE = Path(__file__).parent
+# On the laptop, API_URL comes from the same .env file as the collector's settings (the NAS's Tailscale address).
+# In the container there is no such file: compose sets API_URL. A variable already set always wins over the file.
+load_dotenv(HERE.parents[2] / 'quant_playground' / '.env')
+API_URL = os.getenv('API_URL', 'http://localhost:4200').rstrip('/')
+DEFAULT_PORT = '4210'
+RECENT_RUNS = 10
+MAX_BARS = 5000     # a chart of more bars than this is slow, most of all on a phone
+RANGES = {'1 week': 7, '1 month': 30, '3 months': 91, '1 year': 365, 'Everything stored': 0}     # label: days, 0 is no limit
+DEFAULT_RANGE_DAYS = 30
+DEFAULT_SYMBOL = 'SPY'
+
+api = httpx.Client(base_url=API_URL, timeout=60)
+app = FastAPI(title='Dashboard')
+app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')
+templates = Jinja2Templates(directory=HERE / 'templates')
+templates.env.globals['api_url'] = API_URL
+
+
+def when(moment: str | None) -> str:
+    """A time from the API (UTC, ISO text) as 'Sun 13 Dec, 08:25'."""
+    return datetime.fromisoformat(moment).strftime('%a %d %b, %H:%M') if moment else 'none yet'
+
+
+def took(run: dict) -> str:
+    seconds = round((datetime.fromisoformat(run['finished_at']) - datetime.fromisoformat(run['started_at'])).total_seconds())
+    minutes, seconds = divmod(seconds, 60)
+    return f'{minutes} min {seconds} s' if minutes else f'{seconds} s'
+
+
+def price(value: float) -> str:
+    """Two decimals for prices from 10 up, four below (currency pairs and yields need them)."""
+    return f'{value:,.2f}' if abs(value) >= 10 else f'{value:,.4f}'
+
+
+templates.env.filters.update(when=when, took=took, price=price)
+
+
+def ask_api(path: str, **params: str | int) -> httpx.Response:
+    """GET from the data API. An error answer raises, and `api_is_unavailable` shows it on the page."""
+    response = api.get(path, params=params)
+    response.raise_for_status()
+    return response
+
+
+@app.exception_handler(httpx.HTTPError)
+def api_is_unavailable(request: Request, error: httpx.HTTPError):
+    if isinstance(error, httpx.HTTPStatusError):
+        message = f'The data API answered {error.response.status_code}: {error.response.text[:200]}'
+    else:
+        message = f"Cannot reach the data API at {API_URL}."
+    # A panel asked for by HTMX gets just the message; a whole page gets it inside the page.
+    layout = 'bare.html' if request.headers.get('HX-Request') else 'base.html'
+    context = {'layout': layout, 'message': message, 'page': ''}
+    return templates.TemplateResponse(request, 'error.html', context, status_code=502)
+
+
+@app.get('/health', include_in_schema=False)
+def health() -> dict[str, str]:
+    return {'status': 'ok'}
+
+
+@app.get('/', include_in_schema=False)
+def status_page(request: Request):
+    return templates.TemplateResponse(request, 'status.html', {'page': 'status'})
+
+
+@app.get('/charts', include_in_schema=False)
+def charts_page(request: Request):
+    instruments = ask_api('/instruments').json()
+    symbols_by_group: dict[str, list[str]] = {}
+    for instrument in sorted(instruments, key=lambda instrument: instrument['symbol']):
+        symbols_by_group.setdefault(instrument['group'], []).append(instrument['symbol'])
+    symbols = [instrument['symbol'] for instrument in instruments]
+    context = {
+        'page': 'charts',
+        'symbols_by_group': dict(sorted(symbols_by_group.items())),
+        'default_symbol': DEFAULT_SYMBOL if DEFAULT_SYMBOL in symbols else min(symbols),
+        'ranges': RANGES,
+        'default_range_days': DEFAULT_RANGE_DAYS,
+    }
+    return templates.TemplateResponse(request, 'charts.html', context)
+
+
+@app.get('/panels/status', include_in_schema=False)
+def status_panel(request: Request):
+    context = {'status': ask_api('/runs/status').json(), 'runs': ask_api('/runs', limit=RECENT_RUNS).json()}
+    return templates.TemplateResponse(request, 'panels/status.html', context)
+
+
+@app.get('/panels/chart', include_in_schema=False)
+def chart_panel(
+    request: Request,
+    symbol: str,
+    bar_size: Literal['1d', '1min'] = '1d',
+    days: int = DEFAULT_RANGE_DAYS,
+    kind: Literal['candlestick', 'ohlc'] = 'candlestick',
+):
+    params = {'symbol': symbol}
+    if days:
+        params['start'] = (datetime.now(timezone.utc) - timedelta(days=days)).date().isoformat()
+    bars = pl.read_parquet(io.BytesIO(ask_api(f'/bars/{bar_size}', **params).content))
+    if bars.is_empty():
+        return templates.TemplateResponse(request, 'panels/chart.html', {'chart': None, 'symbol': symbol})
+
+    # The API's bars are keyed by `date` (daily) or `ts` (minute). The page gets plain lists to draw.
+    time_column, time_format = ('date', '%Y-%m-%d') if bar_size == '1d' else ('ts', '%Y-%m-%d %H:%M')
+    shown = bars.tail(MAX_BARS)
+    chart = {
+        'kind': kind,
+        'x': shown[time_column].dt.strftime(time_format).to_list(),
+        **{column: shown[column].to_list() for column in ('open', 'high', 'low', 'close', 'volume')},
+    }
+    close = shown['close']
+    figures = {
+        'last_close': close[-1],
+        'change': close[-1] / close[-2] - 1 if len(close) > 1 else None,    # against the bar before
+        'high': shown['high'].max(),
+        'low': shown['low'].min(),
+        'last_bar': chart['x'][-1],
+    }
+    context = {'chart': chart, 'figures': figures, 'symbol': symbol, 'bars_in_range': bars.height, 'shown': shown.height}
+    return templates.TemplateResponse(request, 'panels/chart.html', context)
+
+
+class UtcFormatter(logging.Formatter):
+    converter = time.gmtime    # the standard formatter uses local time unless told otherwise
+
+
+def main() -> None:
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(UtcFormatter('%(asctime)s | %(message)s', '%Y-%m-%d %H:%M:%S'))    # as in the other services
+    logging.basicConfig(level=os.getenv('LOG_LEVEL', 'INFO').upper(), handlers=[handler], force=True)
+    logging.getLogger('httpx2').setLevel(logging.WARNING)    # it logs every call to the API; uvicorn already logs each page
+    port = int(os.getenv('DASHBOARD_PORT', DEFAULT_PORT))
+    logging.getLogger(__name__).info(f'Serving the dashboard on port {port}, reading the data API at {API_URL}')
+    # log_config=None lets uvicorn's lines use the format above instead of its own.
+    uvicorn.run(app, host='0.0.0.0', port=port, log_config=None)

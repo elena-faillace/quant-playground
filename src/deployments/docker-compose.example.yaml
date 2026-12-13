@@ -6,7 +6,7 @@
 #
 # Everything else is filled in, with no .env file.
 #
-# Nothing is built on the NAS: the three images are built on the laptop by release.sh and pulled
+# Nothing is built on the NAS: the four images are built on the laptop by release.sh and pulled
 # from GitHub's registry.
 #
 # In the UGREEN Docker app: create a Project from the folder holding this file and start it.
@@ -17,7 +17,9 @@
 # open a terminal in the collector container and run: collect-bars
 # The API container serves the stored data on port 4200 of the NAS (open it over Tailscale, and never
 # forward the port on the router: the API has no login of its own). Open /docs on it to see every endpoint.
-# To update: set the version in all three image lines below, then recreate the project.
+# The dashboard container shows the run status and charts at port 4210 (same rule: Tailscale only). It asks the API
+# container, so it needs no data folder.
+# To update: set the version in all four image lines below, then recreate the project.
 
 name: quant-playground
 
@@ -29,7 +31,7 @@ x-schedule: &schedule
 
 services:
   gateway:
-    image: ghcr.io/elena-faillace/quant-gateway:0.3.1
+    image: ghcr.io/elena-faillace/quant-gateway:0.4.0
     container_name: quant-gateway
     init: true
     restart: unless-stopped
@@ -45,7 +47,7 @@ services:
     # No published ports: only containers on this compose network can reach gateway:4004.
 
   collector:
-    image: ghcr.io/elena-faillace/quant-collector:0.3.1
+    image: ghcr.io/elena-faillace/quant-collector:0.4.0
     container_name: quant-collector
     restart: unless-stopped        # a service: it waits for the next scheduled run
     user: "1000:10"                 # the NAS user and group that own the data folder (`id`)
@@ -69,7 +71,7 @@ services:
     mem_limit: 512m
 
   api:
-    image: ghcr.io/elena-faillace/quant-api:0.3.1
+    image: ghcr.io/elena-faillace/quant-api:0.4.0
     container_name: quant-api
     restart: unless-stopped
     user: "1000:10"                 # same as the collector
@@ -80,12 +82,26 @@ services:
       LOG_LEVEL: INFO
       TZ: UTC
     ports:
-      - "4200:4200"                 # our services use 42xx: this API 4200, the collector 4220, later the dashboard 4210
+      - "4200:4200"                 # our services use 42xx: this API 4200, the dashboard 4210, the collector 4220
     volumes:
       - /volume1/CHANGE_ME/market-data:/data   # the same data folder as the collector
     mem_limit: 1g
     # No depends_on: it serves the stored files even while the Gateway or the collector is down.
     # No healthcheck: only the Gateway's matters. GET /health answers when you want to know the API is up.
+
+  dashboard:
+    image: ghcr.io/elena-faillace/quant-dashboard:0.4.0
+    container_name: quant-dashboard
+    restart: unless-stopped
+    environment:
+      API_URL: http://api:4200      # the API container, over the compose network
+      DASHBOARD_PORT: "4210"
+      LOG_LEVEL: INFO
+      TZ: UTC
+    ports:
+      - "4210:4210"                 # reach it over Tailscale only; there is no login
+    mem_limit: 256m
+    # No data folder and no depends_on: it asks the API, and says "data unavailable" while the API is down.
 
 volumes:
   gateway-settings:

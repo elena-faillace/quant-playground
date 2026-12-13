@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "api",
     "collector",
+    "dashboard",
     "alpaca-py>=0.43.5",
     "nautilus-ibapi>=10.46.1",
     "pandas>=3.0.5",
@@ -30,16 +31,18 @@ quant-playground = "quant_playground:main"
 collect-bars = "collector_marketdata.collect:main"
 collector-service = "collector_marketdata.service:main"
 api-service = "api_data.app:main"
+dashboard-service = "dashboard_view.app:main"
 
 [tool.uv.workspace]
-members = ["src/deployments/collector", "src/deployments/api"]
+members = ["src/deployments/collector", "src/deployments/api", "src/deployments/dashboard"]
 
 [tool.uv.sources]
 api = { workspace = true }
 collector = { workspace = true }
+dashboard = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["src/deployments/collector/tests", "src/deployments/api/tests"]
+testpaths = ["src/deployments/collector/tests", "src/deployments/api/tests", "src/deployments/dashboard/tests"]
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]

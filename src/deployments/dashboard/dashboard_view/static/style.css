@@ -1,0 +1,189 @@
+/* The look of the dashboard. Phone first: the base rules are for a narrow screen, the @media blocks widen it.
+   Colours are variables, so the dark theme is the same rules with other values. */
+
+:root {
+  --paper: #f4f5f7;
+  --surface: #ffffff;
+  --ink: #141922;
+  --muted: #5b6473;
+  --line: #e0e4ea;
+  --line-strong: #c3c9d3;
+  --accent: #1f47c5;
+  --ok: #13794c;
+  --warn: #a15c00;
+  --bad: #b3261e;
+  --up: #13794c;
+  --down: #c2362e;
+  --radius: 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0e1116;
+    --surface: #161b22;
+    --ink: #e7eaef;
+    --muted: #8d97a6;
+    --line: #262d38;
+    --line-strong: #3a4352;
+    --accent: #8aa9ff;
+    --ok: #4cc58a;
+    --warn: #e2a63b;
+    --bad: #ff7d72;
+    --up: #4cc58a;
+    --down: #ff7d72;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;     /* digits all have the same width, so columns of numbers line up */
+}
+
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- Page frame ---- */
+
+.topbar, main, footer {
+  width: 100%;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding-inline: 1rem;
+}
+
+.topbar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand { color: var(--ink); font-weight: 650; text-decoration: none; letter-spacing: -0.01em; }
+
+nav { display: flex; gap: 1.25rem; }
+nav a { color: var(--muted); text-decoration: none; padding-block: 0.25rem; border-bottom: 2px solid transparent; }
+nav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+main { padding-block: 1.5rem 3rem; }
+footer { padding-block: 1rem 2rem; color: var(--muted); font-size: 0.8125rem; }
+
+h2 { margin: 2.25rem 0 0.75rem; font-size: 1rem; font-weight: 650; }
+
+.empty, .note { color: var(--muted); }
+.note { font-size: 0.875rem; }
+
+/* ---- Status ---- */
+
+.verdict { display: flex; gap: 1rem; align-items: flex-start; }
+.verdict h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 6vw, 2.75rem);
+  line-height: 1.1;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.verdict p { margin: 0.5rem 0 0; color: var(--muted); }
+
+.lamp {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.7em;
+  border-radius: 50%;
+  background: var(--state);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--state) 22%, transparent);
+}
+
+[data-state="ok"] { --state: var(--ok); }
+[data-state="warn"] { --state: var(--warn); }
+[data-state="bad"] { --state: var(--bad); }
+
+.facts {
+  display: grid;
+  gap: 1.25rem;
+  margin: 2rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+.facts dt, .figures dt { color: var(--muted); font-size: 0.875rem; }
+.facts dd, .figures dd { margin: 0; font-size: 1.125rem; font-weight: 550; }
+.facts dd.detail { margin-top: 0.125rem; font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+
+.result { color: var(--state); font-weight: 650; }
+.problem { margin: 1.5rem 0 0; color: var(--bad); }
+
+/* ---- Tables ---- */
+
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; }
+th, td { padding: 0.5rem 0.75rem 0.5rem 0; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; }
+.narrow-hide { display: none; }
+
+/* ---- Charts ---- */
+
+.controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; margin-bottom: 1.5rem; }
+.controls label, .controls legend { display: block; color: var(--muted); font-size: 0.8125rem; line-height: 1.5; }
+.controls fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+
+select {
+  display: block;
+  min-width: 9rem;
+  height: 2.5rem;
+  margin-top: 0.25rem;
+  padding: 0 0.625rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  font: inherit;
+}
+
+.segmented { display: flex; flex-wrap: wrap; }
+.segmented legend { padding: 0; margin-bottom: 0.25rem; }
+.segmented label { margin: 0; }
+.segmented input { position: absolute; opacity: 0; }
+.segmented span {
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  padding: 0 0.875rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  font-size: 1rem;
+  cursor: pointer;
+}
+.segmented label:first-of-type span { border-radius: var(--radius) 0 0 var(--radius); }
+.segmented label:last-of-type span { border-radius: 0 var(--radius) var(--radius) 0; margin-left: -1px; }
+.segmented input:checked + span { color: var(--paper); background: var(--ink); border-color: var(--ink); }
+.segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.figures { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; margin: 0 0 1rem; }
+[data-direction="up"] { color: var(--up); }
+[data-direction="down"] { color: var(--down); }
+
+.chart { height: 22rem; }
+
+#chart-panel { transition: opacity 0.15s; }
+#chart-panel.htmx-request { opacity: 0.5; }     /* HTMX adds this class while it loads a new chart */
+
+/* ---- Wider screens ---- */
+
+@media (min-width: 40rem) {
+  .topbar, main, footer { padding-inline: 2rem; }
+  .facts { grid-template-columns: repeat(3, 1fr); }
+  .narrow-hide { display: table-cell; }
+  .chart { height: 32rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #chart-panel { transition: none; }
+}

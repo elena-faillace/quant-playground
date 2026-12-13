@@ -1,0 +1,24 @@
+[project]
+name = "dashboard"
+version = "0.1.0"
+description = "A web page over the data API: the collector's status and charts of the stored bars"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "httpx2>=2.18",
+    "jinja2>=3.1",
+    "polars>=2.1.0",
+    "python-dotenv>=1.1.0",
+    "uvicorn>=0.34",
+]
+
+[project.scripts]
+dashboard-service = "dashboard_view.app:main"
+
+[tool.uv.build-backend]
+module-root = ""    # flat layout: the package folder `dashboard_view/` sits right next to this file
+module-name = "dashboard_view"
+
+[build-system]
+requires = ["uv_build>=0.12.5,<0.13.0"]
+build-backend = "uv_build"

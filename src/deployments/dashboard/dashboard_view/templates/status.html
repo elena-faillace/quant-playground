@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}Status{% endblock %}
+{% block content %}
+{# The panel is loaded when the page opens, then again every minute. #}
+<section hx-get="/panels/status" hx-trigger="load, every 60s">
+  <p class="empty">Loading...</p>
+</section>
+{% endblock %}
