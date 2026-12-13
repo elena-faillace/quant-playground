@@ -124,6 +124,7 @@ def test_the_newest_done_run_skips_runs_that_left_an_error(tmp_path):
 # ---- the request a run was asked to do ----
 
 SOME_OF_IT = CollectionRequest(
+    full_collection=False,
     symbols=('SPY', 'QQQ'), bar_sizes=('1d',),
     start=datetime(2026, 11, 1, tzinfo=timezone.utc), end=datetime(2026, 12, 1, tzinfo=timezone.utc),
 )
@@ -143,7 +144,7 @@ def test_a_record_written_before_requests_existed_reads_as_everything():
     assert record_from_json(without_request).request == CollectionRequest()
 
 
-def test_a_run_for_some_instruments_is_not_done_however_well_it_went():
+def test_a_run_that_is_not_a_full_collection_is_not_done_however_well_it_went():
     assert not is_done(RunRecord('request', STARTED, FINISHED, SUCCEEDED, request=SOME_OF_IT))
     assert is_done(RunRecord('request', STARTED, FINISHED, SUCCEEDED))
 

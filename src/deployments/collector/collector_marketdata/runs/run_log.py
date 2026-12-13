@@ -13,7 +13,7 @@ from pathlib import Path
 
 from collector_marketdata.config import RUN_LOG_FOLDER
 from collector_marketdata.runs.outcomes import CollectionOutcome, is_successful
-from collector_marketdata.runs.request import CollectionRequest, asks_for_everything
+from collector_marketdata.runs.request import CollectionRequest
 
 FILE_NAME_FORMAT = '%Y%m%dT%H%M%SZ'
 TIME_FORMAT = '%Y-%m-%dT%H:%M:%SZ'
@@ -99,6 +99,7 @@ def record_from_json(text: str) -> RunRecord:
     # Records written before requests existed have none: they collected everything.
     request = fields.pop('request', {})
     fields['request'] = CollectionRequest(
+        full_collection=request.get('full_collection', True),
         symbols=tuple(request.get('symbols', ())),
         bar_sizes=tuple(request.get('bar_sizes', ())),
         start=time_from_text(request.get('start')),
@@ -124,12 +125,12 @@ def read_runs(data_root: Path) -> list[RunRecord]:
 
 
 def is_done(run: RunRecord) -> bool:
-    """A run is done if it ran, asked for everything, and nothing ended in `error`. A run for some
-    instruments or a time range cannot stand in for the nightly run. Leftover `refused` and `no_data`
-    answers are IBKR's final word, so asking again would not change them; `error` might pass."""
+    """A run is done if it was a full collection, ran, and nothing ended in `error`. A run for some
+    instruments or a time range never counts, so it cannot hide a missing nightly run. Leftover `refused`
+    and `no_data` answers are IBKR's final word, so asking again would not change them; `error` might pass."""
     return (
         run.status != FAILED
-        and asks_for_everything(run.request)
+        and run.request.full_collection
         and not any(failure.status == 'error' for failure in run.failures)
     )
 

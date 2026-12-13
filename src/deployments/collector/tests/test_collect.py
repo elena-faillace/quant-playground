@@ -206,7 +206,7 @@ def test_an_unexpected_error_is_logged_with_its_traceback(tmp_path, monkeypatch,
 
 # ---- a request: what is asked for reaches the run, its record and its log ----
 
-SOME_OF_IT = CollectionRequest(symbols=('SPY',), bar_sizes=('1d',))
+SOME_OF_IT = CollectionRequest(full_collection=False, symbols=('SPY',), bar_sizes=('1d',))
 
 
 def test_a_run_records_what_it_was_asked_for(tmp_path, monkeypatch):
@@ -218,6 +218,17 @@ def test_a_run_records_what_it_was_asked_for(tmp_path, monkeypatch):
 
     assert record.request == SOME_OF_IT
     assert read_runs(tmp_path)[0].request == SOME_OF_IT
+
+
+def test_the_start_line_says_when_it_is_a_full_collection(tmp_path, monkeypatch, caplog):
+    caplog.set_level('INFO')
+    monkeypatch.setattr(collect, 'collect', lambda settings, request: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
+    monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
+
+    collect.execute_run(settings_for(tmp_path), trigger='scheduled')
+
+    assert 'Run started (trigger: scheduled; full collection)' in caplog.messages
 
 
 def test_the_start_line_says_what_is_collected(tmp_path, monkeypatch, caplog):

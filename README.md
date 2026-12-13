@@ -64,16 +64,21 @@ runs = pl.DataFrame(requests.get(f'{base}/runs?limit=5').json())                
 
 ## Collect now
 
-The collector service also takes requests on port 4220 (over Tailscale, like the API). With an empty body it collects everything, as the nightly run does; otherwise it collects what you name:
+The collector service takes requests on port 4220 (over Tailscale, like the API). `/docs` on that port explains the call and lets you try it. `full_collection` is required: `true` is the nightly pass and takes nothing else; `false` collects only what you name.
 
 ```bash
+# The nightly pass, now
 curl -X POST http://<nas tailscale address>:4220/collections -H 'content-type: application/json' \
-  -d '{"symbols": ["SPY", "QQQ"], "bar_sizes": ["1d"], "start": "2026-11-01", "end": "2026-12-01"}'
+  -d '{"full_collection": true}'
+
+# One instrument, daily bars, from a date until now
+curl -X POST http://<nas tailscale address>:4220/collections -H 'content-type: application/json' \
+  -d '{"full_collection": false, "symbols": ["SPY"], "bar_sizes": ["1d"], "start": "2026-12-10"}'
 ```
 
-Every field is optional. Times are UTC and a plain date means midnight; without `start` the usual recent window is collected, and without `end` the range runs until now. The answer comes at once and the run goes on in the background: follow it in the collector's log or at the API's `/runs?limit=1`. A request that cannot be done is refused (422), and so is one that arrives while another run is in progress (409).
+`symbols` and `bar_sizes` left empty mean all of them. Times are UTC and a plain date means midnight; without `start` the usual recent window is collected, and without `end` the range runs until now. The answer comes at once (202) and the run goes on in the background: follow it in the collector's log or at the API's `/runs?limit=1`. A request that cannot be done is refused (422), and so is one that arrives while another run is in progress (409).
 
-One request asks IBKR for at most 365 days of daily bars or 2 days of 1-minute bars, so longer ranges are refused: cutting them into requests is the backfill job, which does not exist yet. Ranges cannot be asked for continuous futures. A run for some instruments or a range never counts as the night's run, so the hourly check still does the full pass if it is missing; the API's `/runs?trigger=request` lists them.
+One request asks IBKR for at most 365 days of daily bars or 2 days of 1-minute bars, so longer ranges are refused: cutting them into requests is the backfill job, which does not exist yet. Ranges cannot be asked for continuous futures. Only a full collection counts as the night's run, so a run for some instruments or a range never hides a missing one: the hourly check still does the full pass. `/runs?trigger=request` lists the requested runs.
 
 ## Where to start reading
 

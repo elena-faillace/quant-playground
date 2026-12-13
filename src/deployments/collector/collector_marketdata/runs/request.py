@@ -24,8 +24,9 @@ Window = tuple[str, str]
 
 @dataclass(frozen=True)
 class CollectionRequest:
-    """The default, with nothing named, is the nightly run."""
+    """What to collect. The default is the nightly run: a full collection, which takes nothing else."""
 
+    full_collection: bool = True            # True: every instrument and bar size, recent window. The rest stay empty
     symbols: tuple[str, ...] = ()           # empty: every instrument
     bar_sizes: tuple[str, ...] = ()         # empty: every bar size the instrument collects
     start: datetime | None = None           # UTC; None: the recent window instead of a range
@@ -47,13 +48,10 @@ def as_utc(moment: datetime | None) -> datetime | None:
     return moment.replace(tzinfo=timezone.utc) if moment.tzinfo is None else moment.astimezone(timezone.utc)
 
 
-def asks_for_everything(request: CollectionRequest) -> bool:
-    """Only such a run can stand in for the nightly run."""
-    return not (request.symbols or request.bar_sizes or request.start)
-
-
 def describe_request(request: CollectionRequest) -> str:
-    """For the log: 'SPY, QQQ; 1d; 2026-11-01 00:00 to 2026-12-01 00:00 UTC'."""
+    """For the log: 'full collection', or 'SPY, QQQ; 1d; 2026-11-01 00:00 to 2026-12-01 00:00 UTC'."""
+    if request.full_collection:
+        return 'full collection'
     if request.start is None:
         window = 'recent window'
     else:
@@ -64,6 +62,12 @@ def describe_request(request: CollectionRequest) -> str:
 
 def plan_collection(instruments: list[Instrument], request: CollectionRequest, now: datetime) -> CollectionPlan:
     """Work out what to ask IBKR for, or raise ValueError saying what is wrong with the request."""
+    named_something = request.symbols or request.bar_sizes or request.start or request.end
+    if request.full_collection and named_something:
+        raise ValueError('A full collection takes nothing else: leave symbols, bar_sizes, start and end out')
+    if not request.full_collection and not named_something:
+        raise ValueError('Name what to collect (symbols, bar sizes or a range), or set full_collection to true')
+
     unknown_symbols = sorted(set(request.symbols) - {instrument.symbol for instrument in instruments})
     if unknown_symbols:
         raise ValueError(f'Unknown symbols {unknown_symbols}: they are not in the universe')

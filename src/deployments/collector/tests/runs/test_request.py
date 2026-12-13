@@ -7,7 +7,6 @@ from collector_marketdata.instruments.universe import Instrument
 from collector_marketdata.runs.request import (
     CollectionRequest,
     as_utc,
-    asks_for_everything,
     describe_request,
     plan_collection,
 )
@@ -29,33 +28,32 @@ def planned(request: CollectionRequest) -> list[tuple[str, str]]:
 def test_an_empty_request_is_everything_over_the_recent_window():
     plan = plan_collection(UNIVERSE, CollectionRequest(), NOW)
 
-    assert asks_for_everything(CollectionRequest())
     assert len(plan.pairs) == 7
     assert plan.windows == {'1d': ('1 M', ''), '1min': ('2 D', '')}
 
 
 def test_naming_symbols_and_bar_sizes_narrows_the_requests():
-    assert planned(CollectionRequest(symbols=('SPY', 'GLD'), bar_sizes=('1d',))) == [('SPY', '1d'), ('GLD', '1d')]
-    assert not asks_for_everything(CollectionRequest(symbols=('SPY',)))
+    assert planned(CollectionRequest(full_collection=False, symbols=('SPY', 'GLD'), bar_sizes=('1d',))) == [('SPY', '1d'), ('GLD', '1d')]
 
 
 def test_a_symbol_outside_the_universe_is_named_in_the_error():
     with pytest.raises(ValueError, match='NOPE'):
-        planned(CollectionRequest(symbols=('SPY', 'NOPE')))
+        planned(CollectionRequest(full_collection=False, symbols=('SPY', 'NOPE')))
 
 
 def test_a_bar_size_that_does_not_exist_is_refused():
     with pytest.raises(ValueError, match='5min'):
-        planned(CollectionRequest(bar_sizes=('5min',)))
+        planned(CollectionRequest(full_collection=False, bar_sizes=('5min',)))
 
 
 def test_a_bar_size_none_of_the_chosen_instruments_collect_is_refused():
     with pytest.raises(ValueError, match='None of the chosen'):
-        planned(CollectionRequest(symbols=('GLD',), bar_sizes=('1min',)))
+        planned(CollectionRequest(full_collection=False, symbols=('GLD',), bar_sizes=('1min',)))
 
 
 def test_a_range_becomes_a_duration_rounded_up_and_an_end_in_utc():
     request = CollectionRequest(
+        full_collection=False,
         symbols=('SPY',), bar_sizes=('1d',),
         start=datetime(2026, 11, 1, tzinfo=timezone.utc), end=datetime(2026, 11, 10, 6, 0, tzinfo=timezone.utc),
     )
@@ -64,38 +62,38 @@ def test_a_range_becomes_a_duration_rounded_up_and_an_end_in_utc():
 
 
 def test_a_range_without_an_end_runs_until_now():
-    request = CollectionRequest(symbols=('SPY',), bar_sizes=('1min',), start=datetime(2026, 12, 12, 0, 0, tzinfo=timezone.utc))
+    request = CollectionRequest(full_collection=False, symbols=('SPY',), bar_sizes=('1min',), start=datetime(2026, 12, 12, 0, 0, tzinfo=timezone.utc))
 
     assert plan_collection(UNIVERSE, request, NOW).windows == {'1min': ('2 D', '')}    # 36 hours, rounded up
 
 
 def test_a_range_longer_than_one_request_returns_is_refused_as_backfill_work():
-    request = CollectionRequest(symbols=('SPY',), bar_sizes=('1min',), start=datetime(2026, 12, 1, tzinfo=timezone.utc))
+    request = CollectionRequest(full_collection=False, symbols=('SPY',), bar_sizes=('1min',), start=datetime(2026, 12, 1, tzinfo=timezone.utc))
 
     with pytest.raises(ValueError, match='backfill'):
         plan_collection(UNIVERSE, request, NOW)
 
 
 def test_the_limit_is_per_bar_size():
-    request = CollectionRequest(symbols=('SPY',), bar_sizes=('1d',), start=datetime(2026, 6, 1, tzinfo=timezone.utc))
+    request = CollectionRequest(full_collection=False, symbols=('SPY',), bar_sizes=('1d',), start=datetime(2026, 6, 1, tzinfo=timezone.utc))
 
     assert plan_collection(UNIVERSE, request, NOW).windows == {'1d': ('196 D', '')}
 
 
 def test_an_end_without_a_start_is_refused():
     with pytest.raises(ValueError, match='needs a start'):
-        planned(CollectionRequest(end=NOW))
+        planned(CollectionRequest(full_collection=False, end=NOW))
 
 
 def test_a_start_after_the_end_is_refused():
-    request = CollectionRequest(symbols=('SPY',), start=datetime(2026, 12, 14, tzinfo=timezone.utc))
+    request = CollectionRequest(full_collection=False, symbols=('SPY',), start=datetime(2026, 12, 14, tzinfo=timezone.utc))
 
     with pytest.raises(ValueError, match='must be before'):
         plan_collection(UNIVERSE, request, NOW)
 
 
 def test_a_range_cannot_be_asked_for_a_continuous_future():
-    request = CollectionRequest(symbols=('ES',), bar_sizes=('1d',), start=datetime(2026, 12, 1, tzinfo=timezone.utc))
+    request = CollectionRequest(full_collection=False, symbols=('ES',), bar_sizes=('1d',), start=datetime(2026, 12, 1, tzinfo=timezone.utc))
 
     with pytest.raises(ValueError, match='continuous futures'):
         plan_collection(UNIVERSE, request, NOW)
@@ -103,12 +101,28 @@ def test_a_range_cannot_be_asked_for_a_continuous_future():
 
 def test_the_description_names_what_is_collected():
     request = CollectionRequest(
+        full_collection=False,
         symbols=('SPY', 'QQQ'), bar_sizes=('1d',),
         start=datetime(2026, 11, 1, tzinfo=timezone.utc), end=datetime(2026, 12, 1, tzinfo=timezone.utc),
     )
 
     assert describe_request(request) == 'SPY, QQQ; 1d; 2026-11-01 00:00 to 2026-12-01 00:00 UTC'
-    assert describe_request(CollectionRequest()) == 'all instruments; all bar sizes; recent window'
+    assert describe_request(CollectionRequest()) == 'full collection'
+    assert describe_request(CollectionRequest(full_collection=False, bar_sizes=('1d',))) == (
+        'all instruments; 1d; recent window'
+    )
+
+
+def test_a_full_collection_takes_nothing_else():
+    with pytest.raises(ValueError, match='takes nothing else'):
+        planned(CollectionRequest(symbols=('SPY',)))
+    with pytest.raises(ValueError, match='takes nothing else'):
+        planned(CollectionRequest(start=datetime(2026, 12, 1, tzinfo=timezone.utc)))
+
+
+def test_a_collection_that_is_not_full_must_name_something():
+    with pytest.raises(ValueError, match='Name what to collect'):
+        planned(CollectionRequest(full_collection=False))
 
 
 def test_a_time_without_a_zone_means_utc():

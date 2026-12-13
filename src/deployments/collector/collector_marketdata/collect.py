@@ -53,7 +53,6 @@ from collector_marketdata.runs.report import format_progress_line, format_summar
 from collector_marketdata.runs.request import (
     CollectionRequest,
     Window,
-    asks_for_everything,
     describe_request,
     plan_collection,
 )
@@ -166,7 +165,7 @@ def finish_line(record: RunRecord) -> str:
         line = f'Run failed after {took}.'
     else:
         line = f'Run {record.status} in {took}: {record.successful} of {record.requests} requests successful.'
-    if asks_for_everything(record.request) and not is_done(record):
+    if record.request.full_collection and not is_done(record):
         line += ' It counts as not done, so the next hourly check will try again.'
     return line
 

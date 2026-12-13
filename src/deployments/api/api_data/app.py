@@ -39,7 +39,11 @@ from starlette.background import BackgroundTask
 
 DEFAULT_PORT = '4200'
 
-app = FastAPI(title='Market data API')
+app = FastAPI(
+    title='Data API',
+    description='What the collector stored: instruments, bars and run records. Read-only. '
+    'There is no login, so reach it over Tailscale only. All times are UTC.',
+)
 
 
 @dataclass(frozen=True)
@@ -65,28 +69,44 @@ def bar_bound(bar_size: BarSize, moment: datetime | None) -> date | datetime | N
     return as_utc(moment)
 
 
-@app.get('/health')
+@app.get('/health', summary='Is the API up')
 def health() -> dict[str, str]:
     return {'status': 'ok'}
 
 
-@app.get('/instruments')
+@app.get(
+    '/instruments',
+    summary='The instruments being collected',
+    responses={404: {'description': 'The collector has not run yet'}},
+)
 def instruments() -> list[dict]:
-    """The universe the collector last used, as it wrote it at the start of its latest run."""
+    """The universe as the collector wrote it at the start of its latest run: the symbols that `/bars` accepts."""
     path = data_root() / CONTRACTS_FILE
     if not path.exists():
         raise HTTPException(404, 'No instruments yet: the collector has not run')
     return pl.read_parquet(path).to_dicts()
 
 
-@app.get('/bars/{bar_size}')
+@app.get(
+    '/bars/{bar_size}',
+    summary='Stored bars, as a Parquet file',
+    responses={404: {'description': 'No bars of this size stored yet, or an unknown symbol'}},
+)
 def bars(
     bar_size: BarSize,
-    symbol: Annotated[list[str] | None, Query(description='Symbol; repeat for several. Leave out for all')] = None,
-    start: Annotated[datetime | None, Query(description='First bar to include, UTC (a date is enough for 1d)')] = None,
-    end: Annotated[datetime | None, Query(description='Last bar to include, UTC. For 1min a date means midnight')] = None,
+    symbol: Annotated[list[str] | None, Query(description='Repeat for several. Leave out for every instrument')] = None,
+    start: Annotated[datetime | None, Query(description='First bar, inclusive, UTC. A plain date means midnight')] = None,
+    end: Annotated[datetime | None, Query(description='Last bar, inclusive, UTC. A plain date means midnight')] = None,
 ) -> FileResponse:
-    """Stored bars as a Parquet file, with the same columns as on disk."""
+    """Every matching bar, complete and never truncated, sorted by instrument and then time.
+
+    The columns are the ones stored on disk. Read the answer straight into Polars or pandas, for example
+    `pl.read_parquet('http://<nas>:4200/bars/1d?symbol=SPY')`. Without `symbol` and dates the answer is
+    everything stored for that bar size, which for `1min` is large: name what you need.
+
+    For `1d` bars only the date of `start` and `end` counts. For `1min` bars a plain date means midnight, so
+    to include the whole last day give the next day or a time.
+    """
     if not bars_directory(data_root(), bar_size).exists():
         raise HTTPException(404, f'No {bar_size} bars stored yet')
 
@@ -122,17 +142,29 @@ def bars(
     )
 
 
-@app.get('/runs')
+@app.get('/runs', summary='Run records, newest first')
 def runs(
-    limit: Annotated[int | None, Query(ge=1, description='Only the newest N runs')] = None,
+    limit: Annotated[int | None, Query(ge=1, description='Only the newest N runs. `limit=1` is the latest run')] = None,
     trigger: Annotated[str | None, Query(description='Only runs started this way: scheduled, request or manual')] = None,
 ) -> list[RunRecord]:
-    """Run records as the collector stored them, newest first."""
+    """What each run did, as the collector wrote it. An empty list means no run has happened yet.
+
+    `status` is `succeeded` (every request worked), `partial` (some requests are still unsuccessful, listed
+    in `failures`) or `failed` (the run could not happen at all, see `error`). `trigger` is `scheduled` (the
+    nightly service), `request` (started over HTTP) or `manual` (`collect-bars`). `request` is what the run
+    was asked to collect; `full_collection` is true for the nightly pass.
+    """
     return [run for run in read_runs(data_root()) if trigger in (None, run.trigger)][:limit]
 
 
-@app.get('/runs/status')
+@app.get('/runs/status', summary='Is the collector up to date')
 def run_status() -> RunStatus:
+    """Is the latest scheduled run done? This is the same check the collector makes every hour.
+
+    Not done means the run is missing, failed, or left requests in `error`: the collector tries again within
+    the hour. Only a full collection counts: a run for some instruments or a time range cannot hide a missing
+    nightly run.
+    """
     schedule = parse_schedule(
         os.getenv('SCHEDULE_TIME', DEFAULT_SCHEDULE_TIME),
         os.getenv('SCHEDULE_DAYS', DEFAULT_SCHEDULE_DAYS),
