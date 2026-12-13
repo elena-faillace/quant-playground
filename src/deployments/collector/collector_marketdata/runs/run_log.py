@@ -11,8 +11,8 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from marketdata.config import RUN_LOG_FOLDER
-from marketdata.runs.outcomes import CollectionOutcome, is_successful
+from collector_marketdata.config import RUN_LOG_FOLDER
+from collector_marketdata.runs.outcomes import CollectionOutcome, is_successful
 
 FILE_NAME_FORMAT = '%Y%m%dT%H%M%SZ'
 

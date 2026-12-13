@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from marketdata.runs.schedule import (
+from collector_marketdata.runs.schedule import (
     describe,
     latest_run_before,
     next_check,

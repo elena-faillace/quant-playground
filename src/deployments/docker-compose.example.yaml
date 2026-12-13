@@ -14,7 +14,7 @@
 # running: it collects at the scheduled time on the days below (and every hour it checks whether the
 # latest scheduled run is done, so a failed or missed run is tried again within the hour). Each run leaves a record in <data folder>/meta/collector_runs/.
 # For a one-off pass, open a terminal in the collector container and run: collect-bars
-# The API container serves the stored data on port 8000 of the NAS (open it over Tailscale, and never
+# The API container serves the stored data on port 4200 of the NAS (open it over Tailscale, and never
 # forward the port on the router: the API has no login of its own). Open /docs on it to see every endpoint.
 # To update: set the version in all three image lines below, then recreate the project.
 
@@ -71,16 +71,16 @@ services:
     user: "1000:10"                 # same as the collector
     environment:
       DATA_ROOT: /data
-      API_PORT: "8000"
+      API_PORT: "4200"
       <<: *schedule
       LOG_LEVEL: INFO
       TZ: UTC
     ports:
-      - "8000:8000"
+      - "4200:4200"                 # our services use 42xx: this API 4200, later the dashboard 4210 and the collector 4220
     volumes:
       - /volume1/CHANGE_ME/market-data:/data   # the same data folder as the collector
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/health')"]
       interval: 30s
       timeout: 5s
       retries: 3

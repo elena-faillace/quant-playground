@@ -4,8 +4,8 @@ import io
 import logging
 from datetime import datetime, timezone
 
-from marketdata.config import LOG_DATE_FORMAT, LOG_FORMAT
-from marketdata.logging_setup import UtcFormatter, configure_logging
+from collector_marketdata.config import LOG_DATE_FORMAT, LOG_FORMAT
+from collector_marketdata.logging_setup import UtcFormatter, configure_logging
 
 
 def test_a_log_line_starts_with_the_utc_date_and_time():
@@ -24,8 +24,8 @@ def test_configured_logging_writes_to_the_stream_and_respects_the_level():
     saved_handlers, saved_level = root.handlers[:], root.level
     try:
         configure_logging('WARNING', stream)
-        logging.getLogger('marketdata.test').info('hidden')
-        logging.getLogger('marketdata.test').warning('shown')
+        logging.getLogger('collector_marketdata.test').info('hidden')
+        logging.getLogger('collector_marketdata.test').warning('shown')
     finally:
         root.handlers[:], root.level = saved_handlers, saved_level
 
@@ -40,7 +40,7 @@ def test_the_ibkr_librarys_chatter_is_hidden_but_our_own_lines_are_shown():
     try:
         configure_logging('INFO', stream)
         logging.getLogger('ibapi.client').info('SENDING reqHistoricalData ...')
-        logging.getLogger('marketdata.collect').info('SPY 1d ok')
+        logging.getLogger('collector_marketdata.collect').info('SPY 1d ok')
     finally:
         root.handlers[:], root.level = saved_handlers, saved_level
         logging.getLogger('ibapi').setLevel(logging.NOTSET)

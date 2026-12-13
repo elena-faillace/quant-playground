@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [project.scripts]
-market-api = "api_data.app:main"
+api-service = "api_data.app:main"
 
 [tool.uv.sources]
 collector = { workspace = true }

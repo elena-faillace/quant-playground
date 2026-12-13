@@ -13,7 +13,7 @@
 # and start it again after you stop this one.
 set -euo pipefail
 
-IMAGE="${GATEWAY_IMAGE:-quant-gateway:dev}"
+IMAGE="${GATEWAY_IMAGE:-quant-gateway-amd64:v0.3.0}"
 NAME=quant-gateway-local
 PORT=4004
 MAX_WAIT_SECONDS=300

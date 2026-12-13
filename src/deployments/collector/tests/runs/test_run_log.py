@@ -2,9 +2,9 @@
 
 from datetime import datetime, timezone
 
-from marketdata.instruments.universe import Instrument
-from marketdata.runs.outcomes import CollectionOutcome
-from marketdata.runs.run_log import (
+from collector_marketdata.instruments.universe import Instrument
+from collector_marketdata.runs.outcomes import CollectionOutcome
+from collector_marketdata.runs.run_log import (
     FAILED,
     PARTIAL,
     SUCCEEDED,

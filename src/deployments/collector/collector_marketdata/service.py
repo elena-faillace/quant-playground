@@ -12,18 +12,18 @@ import sys
 import time
 from datetime import datetime, timezone
 
-from marketdata.collect import execute_run
-from marketdata.config import CHECK_EVERY_SECONDS
-from marketdata.logging_setup import configure_logging
-from marketdata.runs.run_log import newest_done_run_start
-from marketdata.runs.schedule import (
+from collector_marketdata.collect import execute_run
+from collector_marketdata.config import CHECK_EVERY_SECONDS
+from collector_marketdata.logging_setup import configure_logging
+from collector_marketdata.runs.run_log import newest_done_run_start
+from collector_marketdata.runs.schedule import (
     describe,
     latest_run_before,
     next_check,
     parse_schedule,
     run_is_due,
 )
-from marketdata.settings import load_settings
+from collector_marketdata.settings import load_settings
 
 logger = logging.getLogger(__name__)
 

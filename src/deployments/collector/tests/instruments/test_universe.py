@@ -3,7 +3,7 @@
 import polars as pl
 import pytest
 import yaml
-from marketdata.instruments.universe import (
+from collector_marketdata.instruments.universe import (
     UNIVERSE_PATH,
     load_universe,
     write_contracts,

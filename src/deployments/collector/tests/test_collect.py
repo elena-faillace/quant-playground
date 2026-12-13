@@ -3,20 +3,20 @@
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
-from marketdata import collect
-from marketdata.collect import retry_unsuccessful
-from marketdata.ibkr.session import ConnectionLost
-from marketdata.instruments.universe import Instrument
-from marketdata.runs.outcomes import CollectionOutcome, is_successful
-from marketdata.runs.run_lock import run_lock
-from marketdata.runs.run_log import (
+from collector_marketdata import collect
+from collector_marketdata.collect import retry_unsuccessful
+from collector_marketdata.ibkr.session import ConnectionLost
+from collector_marketdata.instruments.universe import Instrument
+from collector_marketdata.runs.outcomes import CollectionOutcome, is_successful
+from collector_marketdata.runs.run_lock import run_lock
+from collector_marketdata.runs.run_log import (
     FAILED,
     SUCCEEDED,
     FailedRequest,
     RunRecord,
     read_runs,
 )
-from marketdata.settings import Settings
+from collector_marketdata.settings import Settings
 
 
 def instrument(symbol: str) -> Instrument:

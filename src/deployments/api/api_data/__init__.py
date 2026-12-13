@@ -1,6 +1,6 @@
 """Serve what the collector stored: instruments, bars and run records, read from DATA_ROOT.
 
-The API only reads files that the collector (`marketdata`) writes, and uses the collector's own
+The API only reads files that the collector (`collector_marketdata`) writes, and uses the collector's own
 functions for it, so the file layout and the rule for "is the latest run done?" are defined once.
 
     GET /instruments               the universe the collector last used (JSON)

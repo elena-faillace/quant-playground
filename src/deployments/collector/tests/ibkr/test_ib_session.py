@@ -4,8 +4,7 @@ IBKR reuses error code 162 for very different situations, so the message text de
 """
 
 import pytest
-from ibapi.contract import Contract
-from marketdata.ibkr.session import (
+from collector_marketdata.ibkr.session import (
     NO_REPLY,
     ConnectionLost,
     IBError,
@@ -15,6 +14,7 @@ from marketdata.ibkr.session import (
     is_permission_refusal,
     is_worth_retrying,
 )
+from ibapi.contract import Contract
 
 NO_PERMISSION = IBError(162, 'Historical Market Data Service error message:No market data permissions for IDEALPRO CASH')
 QUERY_FAILED = IBError(162, 'Historical Market Data Service error message:Query failed')

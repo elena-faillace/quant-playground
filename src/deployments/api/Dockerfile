@@ -1,4 +1,4 @@
-# The API image: serves the collected bars and run records over HTTP (`market-api`).
+# The API image: serves the collected bars and run records over HTTP (`api-service`).
 # It reads the same data folder as the collector and reuses the collector's package.
 #
 # Build it from the REPOSITORY ROOT, because the lock file lives there:
@@ -15,7 +15,7 @@ ENV UV_COMPILE_BYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH" \
     DATA_ROOT=/data \
-    API_PORT=8000
+    API_PORT=4200
 
 WORKDIR /app
 
@@ -26,7 +26,7 @@ COPY src/deployments/api/pyproject.toml src/deployments/api/pyproject.toml
 RUN uv sync --frozen --no-dev --package api --no-install-workspace
 
 # Layer 2: our own code (the collector's package and the API's).
-COPY src/deployments/collector/marketdata src/deployments/collector/marketdata
+COPY src/deployments/collector/collector_marketdata src/deployments/collector/collector_marketdata
 COPY src/deployments/api/api_data src/deployments/api/api_data
 RUN uv sync --frozen --no-dev --package api
 
@@ -34,6 +34,6 @@ RUN uv sync --frozen --no-dev --package api
 RUN useradd --uid 1000 --create-home api && mkdir /data && chown api /data
 USER api
 VOLUME /data
-EXPOSE 8000
+EXPOSE 4200
 
-ENTRYPOINT ["market-api"]
+ENTRYPOINT ["api-service"]

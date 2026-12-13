@@ -3,9 +3,13 @@
 from datetime import datetime, timezone
 
 import polars as pl
-from marketdata.instruments.universe import Instrument
-from marketdata.runs.outcomes import CollectionOutcome
-from marketdata.runs.report import format_progress_line, format_summary, format_table
+from collector_marketdata.instruments.universe import Instrument
+from collector_marketdata.runs.outcomes import CollectionOutcome
+from collector_marketdata.runs.report import (
+    format_progress_line,
+    format_summary,
+    format_table,
+)
 
 FINISHED_AT = datetime(2026, 12, 6, 22, 41, tzinfo=timezone.utc)
 ONE_SENTENCE = 'Historical Market Data Service query message:HMDS server disconnect occurred while the market was busy'

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from marketdata.config import CHECK_EVERY_SECONDS
+from collector_marketdata.config import CHECK_EVERY_SECONDS
 
 WEEKDAY_NUMBERS = {'mon': 0, 'tue': 1, 'wed': 2, 'thu': 3, 'fri': 4, 'sat': 5, 'sun': 6}
 DAYS_TO_SEARCH = 8     # a week always contains a run day, so this is enough in both directions

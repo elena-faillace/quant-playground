@@ -25,7 +25,7 @@ from ibapi.common import BarData
 from ibapi.contract import Contract
 from ibapi.wrapper import EWrapper
 
-from marketdata.config import (
+from collector_marketdata.config import (
     CONNECT_TIMEOUT_SECONDS,
     INCLUDE_OUTSIDE_REGULAR_HOURS,
     MIN_SECONDS_BETWEEN_REQUESTS,
@@ -33,9 +33,9 @@ from marketdata.config import (
     WAIT_AFTER_PACING_VIOLATION_SECONDS,
     WAIT_BEFORE_RETRY_SECONDS,
 )
-from marketdata.instruments.universe import Instrument
-from marketdata.settings import Settings
-from marketdata.storage.schemas import BarSize
+from collector_marketdata.instruments.universe import Instrument
+from collector_marketdata.settings import Settings
+from collector_marketdata.storage.schemas import BarSize
 
 logger = logging.getLogger(__name__)
 

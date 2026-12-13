@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from marketdata.config import LOCK_FILE
+from collector_marketdata.config import LOCK_FILE
 
 
 class RunAlreadyInProgress(Exception):

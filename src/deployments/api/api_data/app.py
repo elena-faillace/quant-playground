@@ -1,4 +1,4 @@
-"""The API: routes over the files in DATA_ROOT, and `market-api`, the command that serves them."""
+"""The API: routes over the files in DATA_ROOT, and `api-service`, the command that serves them."""
 
 import logging
 import os
@@ -10,9 +10,7 @@ from typing import Annotated
 
 import polars as pl
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
-from marketdata.config import (
+from collector_marketdata.config import (
     CONTRACTS_FILE,
     DEFAULT_DATA_ROOT,
     DEFAULT_LOG_LEVEL,
@@ -20,19 +18,25 @@ from marketdata.config import (
     DEFAULT_SCHEDULE_TIME,
     DEFAULT_SCHEDULE_TIMEZONE,
 )
-from marketdata.logging_setup import configure_logging
-from marketdata.runs.run_log import RunRecord, newest_done_run_start, read_runs
-from marketdata.runs.schedule import (
+from collector_marketdata.logging_setup import configure_logging
+from collector_marketdata.runs.run_log import (
+    RunRecord,
+    newest_done_run_start,
+    read_runs,
+)
+from collector_marketdata.runs.schedule import (
     latest_run_before,
     next_run_after,
     parse_schedule,
     run_is_due,
 )
-from marketdata.storage.bar_store import bars_directory, read_bars
-from marketdata.storage.schemas import KEY_COLUMN, BarSize
+from collector_marketdata.storage.bar_store import bars_directory, read_bars
+from collector_marketdata.storage.schemas import KEY_COLUMN, BarSize
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
-DEFAULT_PORT = '8000'
+DEFAULT_PORT = '4200'
 
 app = FastAPI(title='Market data API')
 

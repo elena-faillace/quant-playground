@@ -8,7 +8,7 @@ from datetime import datetime
 
 import polars as pl
 
-from marketdata.runs.outcomes import CollectionOutcome, is_successful
+from collector_marketdata.runs.outcomes import CollectionOutcome, is_successful
 
 COLUMN_GAP = '  '
 NO_MESSAGE = '(no message from IBKR)'

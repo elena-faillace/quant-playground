@@ -10,7 +10,7 @@ import sys
 import time
 from typing import TextIO
 
-from marketdata.config import IBAPI_LOG_LEVEL, LOG_DATE_FORMAT, LOG_FORMAT
+from collector_marketdata.config import IBAPI_LOG_LEVEL, LOG_DATE_FORMAT, LOG_FORMAT
 
 
 class UtcFormatter(logging.Formatter):

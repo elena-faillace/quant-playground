@@ -1,8 +1,8 @@
 """Tests for the run lock: only one collection pass at a time."""
 
 import pytest
-from marketdata.config import LOCK_FILE
-from marketdata.runs.run_lock import RunAlreadyInProgress, run_lock
+from collector_marketdata.config import LOCK_FILE
+from collector_marketdata.runs.run_lock import RunAlreadyInProgress, run_lock
 
 
 def test_the_lock_file_lives_in_the_locks_folder(tmp_path):

@@ -12,7 +12,7 @@ Notebooks for exploring market data APIs, and a small collector that stores Inte
    uv run collect-bars
    ```
 
-   It reads `src/deployments/collector/marketdata/instruments/universe.yaml`, fetches recent daily and 1-minute bars for each instrument, and merges them into `DATA_ROOT/bars/`. Running it again is safe.
+   It reads `src/deployments/collector/collector_marketdata/instruments/universe.yaml`, fetches recent daily and 1-minute bars for each instrument, and merges them into `DATA_ROOT/bars/`. Running it again is safe.
 
    Anything that fails is retried, up to 5 more times, 30 seconds apart. At the end the job prints a summary with two tables: what succeeded (with the range of bars now stored) and what did not (with the number of attempts and IBKR's full message). The exit code is non-zero only if something is still failing after the retries.
 
@@ -51,11 +51,11 @@ The tests need no TWS connection.
 
 ## Read the data through the API
 
-`market-api` serves what the collector stored (`uv run market-api` on the laptop; the `api` container on the NAS, port 8000, reached over Tailscale). `/docs` lists every endpoint.
+`api-service` serves what the collector stored (`uv run api-service` on the laptop; the `api` container on the NAS, port 4200, reached over Tailscale). `/docs` lists every endpoint.
 
 ```python
 import polars as pl
-base = 'http://<nas tailscale address>:8000'
+base = 'http://<nas tailscale address>:4200'
 bars = pl.read_parquet(f'{base}/bars/1min?symbol=SPY&symbol=QQQ&start=2026-12-01')   # complete, never truncated
 runs = pl.DataFrame(requests.get(f'{base}/runs?limit=5').json())                      # did the collector run?
 ```
@@ -64,4 +64,4 @@ runs = pl.DataFrame(requests.get(f'{base}/runs?limit=5').json())                
 
 ## Where to start reading
 
-`src/deployments/collector/marketdata/__init__.py` shows the data flow, one module per step.
+`src/deployments/collector/collector_marketdata/__init__.py` shows the data flow, one module per step.

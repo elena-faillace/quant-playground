@@ -24,15 +24,15 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
-from marketdata.config import (
+from collector_marketdata.config import (
     FAILED_STATUSES,
     MAX_RETRY_ROUNDS,
     RECENT_WINDOW,
     UNIVERSE_PATH,
     WAIT_BETWEEN_ROUNDS_SECONDS,
 )
-from marketdata.ibkr.bars import bars_to_frame
-from marketdata.ibkr.session import (
+from collector_marketdata.ibkr.bars import bars_to_frame
+from collector_marketdata.ibkr.session import (
     GatewayUnavailable,
     HistoryResult,
     IBSession,
@@ -41,21 +41,25 @@ from marketdata.ibkr.session import (
     is_no_data_answer,
     is_permission_refusal,
 )
-from marketdata.instruments.universe import Instrument, load_universe, write_contracts
-from marketdata.logging_setup import configure_logging
-from marketdata.runs.outcomes import CollectionOutcome, is_successful
-from marketdata.runs.report import format_progress_line, format_summary
-from marketdata.runs.run_lock import RunAlreadyInProgress, run_lock
-from marketdata.runs.run_log import (
+from collector_marketdata.instruments.universe import (
+    Instrument,
+    load_universe,
+    write_contracts,
+)
+from collector_marketdata.logging_setup import configure_logging
+from collector_marketdata.runs.outcomes import CollectionOutcome, is_successful
+from collector_marketdata.runs.report import format_progress_line, format_summary
+from collector_marketdata.runs.run_lock import RunAlreadyInProgress, run_lock
+from collector_marketdata.runs.run_log import (
     FAILED,
     RunRecord,
     is_done,
     record_from_outcomes,
     write_run,
 )
-from marketdata.settings import Settings, load_settings
-from marketdata.storage.bar_store import summarise_store, write_bars
-from marketdata.storage.schemas import BarSize
+from collector_marketdata.settings import Settings, load_settings
+from collector_marketdata.storage.bar_store import summarise_store, write_bars
+from collector_marketdata.storage.schemas import BarSize
 
 logger = logging.getLogger(__name__)
 

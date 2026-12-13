@@ -4,8 +4,8 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
 
-from marketdata.ibkr.bars import bars_to_frame
-from marketdata.storage.schemas import BAR_SCHEMAS
+from collector_marketdata.ibkr.bars import bars_to_frame
+from collector_marketdata.storage.schemas import BAR_SCHEMAS
 
 FETCHED_AT = datetime(2026, 12, 1, 22, 30, tzinfo=timezone.utc)
 
