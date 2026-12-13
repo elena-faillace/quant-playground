@@ -28,6 +28,9 @@ LOCAL_ENV_FILE = Path(__file__).resolve().parents[3] / 'quant_playground' / '.en
 # How far back each pass looks. Passes overlap on purpose: that is how a missed night is filled
 # and late corrections are picked up. Longer gaps are for the backfill job.
 RECENT_WINDOW = {'1d': '1 M', '1min': '2 D'}
+# The most one IBKR request returns, in days. A manual collection over a longer range is refused:
+# cutting a long range into requests like these is the backfill job.
+MAX_REQUEST_DAYS = {'1d': 365, '1min': 2}
 INCLUDE_OUTSIDE_REGULAR_HOURS = 0     # 0 = all trading hours, not just regular hours
 
 # Requests that do not succeed are asked again, in rounds, after a pause.
@@ -55,6 +58,10 @@ DEFAULT_SCHEDULE_TIMEZONE = 'Europe/London'
 # The service wakes at the next scheduled time or after this long, whichever comes first, and asks
 # "is the latest scheduled run done?". So this is also how soon a failed run is tried again.
 CHECK_EVERY_SECONDS = 3600
+
+# The collector service also listens here, so a collection can be started with an HTTP request.
+# Our services use 42xx: the API is 4200, the dashboard will be 4210, the collector is 4220.
+DEFAULT_COLLECTOR_PORT = '4220'
 
 # ---- Connection and logging defaults --------------------------------------------------------
 

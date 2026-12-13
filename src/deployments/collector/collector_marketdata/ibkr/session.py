@@ -147,14 +147,19 @@ class IBSession(EWrapper, EClient):
 
     # --- requests: our code calls these ---------------------------------------------
 
-    def request_history(self, contract: Contract, what_to_show: str, duration: str, bar_size: BarSize) -> HistoryResult:
-        """Ask for bars once and wait for the answer. Raises ConnectionLost if the connection is gone."""
+    def request_history(
+        self, contract: Contract, what_to_show: str, duration: str, bar_size: BarSize, end: str = ''
+    ) -> HistoryResult:
+        """Ask for bars once and wait for the answer. Raises ConnectionLost if the connection is gone.
+
+        `end` is when the bars stop, in UTC as 'yyyymmdd-HH:MM:SS'; empty means now.
+        """
         if self.connection_lost.is_set():
             raise ConnectionLost()
         self.wait_for_pacing_gap()
         request_id = self.start_request()
         self.reqHistoricalData(
-            request_id, contract, '', duration, IB_BAR_SIZE[bar_size], what_to_show,
+            request_id, contract, end, duration, IB_BAR_SIZE[bar_size], what_to_show,
             INCLUDE_OUTSIDE_REGULAR_HOURS, EPOCH_SECONDS_FORMAT, False, [],
         )
 
@@ -205,14 +210,16 @@ def contract_for(instrument: Instrument) -> Contract:
     return contract
 
 
-def fetch_history(session: IBSession, instrument: Instrument, duration: str, bar_size: BarSize) -> HistoryResult:
+def fetch_history(
+    session: IBSession, instrument: Instrument, duration: str, bar_size: BarSize, end: str = ''
+) -> HistoryResult:
     """Fetch bars for one instrument, asking a second time if the first answer was noise."""
     contract = contract_for(instrument)
-    result = session.request_history(contract, instrument.series, duration, bar_size)
+    result = session.request_history(contract, instrument.series, duration, bar_size, end)
 
     if result.error and is_worth_retrying(result.error):
         pause = WAIT_AFTER_PACING_VIOLATION_SECONDS if is_pacing_violation(result.error) else WAIT_BEFORE_RETRY_SECONDS
         logger.info(f'{instrument.symbol} {bar_size}: {result.error.message}. Asking again in {pause}s')
         time.sleep(pause)
-        result = session.request_history(contract, instrument.series, duration, bar_size)
+        result = session.request_history(contract, instrument.series, duration, bar_size, end)
     return result

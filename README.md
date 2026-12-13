@@ -62,6 +62,19 @@ runs = pl.DataFrame(requests.get(f'{base}/runs?limit=5').json())                
 
 `/runs/status` says whether the latest scheduled run is done, by the same rule the collector's service uses.
 
+## Collect now
+
+The collector service also takes requests on port 4220 (over Tailscale, like the API). With an empty body it collects everything, as the nightly run does; otherwise it collects what you name:
+
+```bash
+curl -X POST http://<nas tailscale address>:4220/collections -H 'content-type: application/json' \
+  -d '{"symbols": ["SPY", "QQQ"], "bar_sizes": ["1d"], "start": "2026-11-01", "end": "2026-12-01"}'
+```
+
+Every field is optional. Times are UTC and a plain date means midnight; without `start` the usual recent window is collected, and without `end` the range runs until now. The answer comes at once and the run goes on in the background: follow it in the collector's log or at the API's `/runs?limit=1`. A request that cannot be done is refused (422), and so is one that arrives while another run is in progress (409).
+
+One request asks IBKR for at most 365 days of daily bars or 2 days of 1-minute bars, so longer ranges are refused: cutting them into requests is the backfill job, which does not exist yet. Ranges cannot be asked for continuous futures. A run for some instruments or a range never counts as the night's run, so the hourly check still does the full pass if it is missing; the API's `/runs?trigger=request` lists them.
+
 ## Where to start reading
 
 `src/deployments/collector/collector_marketdata/__init__.py` shows the data flow, one module per step.

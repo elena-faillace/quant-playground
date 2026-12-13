@@ -13,8 +13,10 @@ from pathlib import Path
 
 from collector_marketdata.config import RUN_LOG_FOLDER
 from collector_marketdata.runs.outcomes import CollectionOutcome, is_successful
+from collector_marketdata.runs.request import CollectionRequest, asks_for_everything
 
 FILE_NAME_FORMAT = '%Y%m%dT%H%M%SZ'
+TIME_FORMAT = '%Y-%m-%dT%H:%M:%SZ'
 
 SUCCEEDED, PARTIAL, FAILED = 'succeeded', 'partial', 'failed'
 
@@ -30,7 +32,7 @@ class FailedRequest:
 
 @dataclass(frozen=True)
 class RunRecord:
-    trigger: str                  # scheduled (the service) or manual (collect-bars)
+    trigger: str                  # scheduled (the service), manual (collect-bars) or request (HTTP)
     started_at: datetime          # UTC
     finished_at: datetime         # UTC
     status: str                   # succeeded, partial (some requests still unsuccessful) or failed (could not run)
@@ -41,6 +43,7 @@ class RunRecord:
     failures: tuple[FailedRequest, ...] = ()
     summary: str = ''             # the same text the run printed
     error: str = ''               # why the whole run failed, if it did
+    request: CollectionRequest = CollectionRequest()    # what the run was asked to collect
 
 
 def record_from_outcomes(
@@ -50,6 +53,7 @@ def record_from_outcomes(
     outcomes: list[CollectionOutcome],
     retry_rounds: int,
     summary: str,
+    request: CollectionRequest = CollectionRequest(),
 ) -> RunRecord:
     failures = tuple(
         FailedRequest(outcome.instrument.symbol, outcome.bar_size, outcome.status, outcome.attempts, outcome.detail)
@@ -66,21 +70,40 @@ def record_from_outcomes(
         retry_rounds=retry_rounds,
         failures=failures,
         summary=summary,
+        request=request,
     )
+
+
+def time_to_text(moment: datetime | None) -> str | None:
+    return moment.astimezone(timezone.utc).strftime(TIME_FORMAT) if moment else None
+
+
+def time_from_text(text: str | None) -> datetime | None:
+    return datetime.strptime(text, TIME_FORMAT).replace(tzinfo=timezone.utc) if text else None
 
 
 def record_to_json(record: RunRecord) -> str:
     fields = asdict(record)
     for name in ('started_at', 'finished_at'):
-        fields[name] = fields[name].astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+        fields[name] = time_to_text(fields[name])
+    for name in ('start', 'end'):
+        fields['request'][name] = time_to_text(fields['request'][name])
     return json.dumps(fields, indent=2)
 
 
 def record_from_json(text: str) -> RunRecord:
     fields = json.loads(text)
     for name in ('started_at', 'finished_at'):
-        fields[name] = datetime.strptime(fields[name], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+        fields[name] = time_from_text(fields[name])
     fields['failures'] = tuple(FailedRequest(**failure) for failure in fields['failures'])
+    # Records written before requests existed have none: they collected everything.
+    request = fields.pop('request', {})
+    fields['request'] = CollectionRequest(
+        symbols=tuple(request.get('symbols', ())),
+        bar_sizes=tuple(request.get('bar_sizes', ())),
+        start=time_from_text(request.get('start')),
+        end=time_from_text(request.get('end')),
+    )
     return RunRecord(**fields)
 
 
@@ -101,9 +124,14 @@ def read_runs(data_root: Path) -> list[RunRecord]:
 
 
 def is_done(run: RunRecord) -> bool:
-    """A run is done if it ran and nothing ended in `error`. Leftover `refused` and `no_data`
+    """A run is done if it ran, asked for everything, and nothing ended in `error`. A run for some
+    instruments or a time range cannot stand in for the nightly run. Leftover `refused` and `no_data`
     answers are IBKR's final word, so asking again would not change them; `error` might pass."""
-    return run.status != FAILED and not any(failure.status == 'error' for failure in run.failures)
+    return (
+        run.status != FAILED
+        and asks_for_everything(run.request)
+        and not any(failure.status == 'error' for failure in run.failures)
+    )
 
 
 def newest_done_run_start(data_root: Path) -> datetime | None:

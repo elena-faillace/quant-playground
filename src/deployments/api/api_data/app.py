@@ -19,6 +19,7 @@ from collector_marketdata.config import (
     DEFAULT_SCHEDULE_TIMEZONE,
 )
 from collector_marketdata.logging_setup import configure_logging
+from collector_marketdata.runs.request import as_utc
 from collector_marketdata.runs.run_log import (
     RunRecord,
     newest_done_run_start,
@@ -61,9 +62,7 @@ def bar_bound(bar_size: BarSize, moment: datetime | None) -> date | datetime | N
         return None
     if bar_size == '1d':
         return moment.date()
-    if moment.tzinfo is None:
-        return moment.replace(tzinfo=timezone.utc)      # a bound without a zone means UTC
-    return moment.astimezone(timezone.utc)
+    return as_utc(moment)
 
 
 @app.get('/health')
@@ -124,17 +123,12 @@ def bars(
 
 
 @app.get('/runs')
-def runs(limit: Annotated[int | None, Query(ge=1, description='Only the newest N runs')] = None) -> list[RunRecord]:
+def runs(
+    limit: Annotated[int | None, Query(ge=1, description='Only the newest N runs')] = None,
+    trigger: Annotated[str | None, Query(description='Only runs started this way: scheduled, request or manual')] = None,
+) -> list[RunRecord]:
     """Run records as the collector stored them, newest first."""
-    return read_runs(data_root())[:limit]
-
-
-@app.get('/runs/latest')
-def latest_run() -> RunRecord:
-    stored_runs = read_runs(data_root())
-    if not stored_runs:
-        raise HTTPException(404, 'No runs yet')
-    return stored_runs[0]
+    return [run for run in read_runs(data_root()) if trigger in (None, run.trigger)][:limit]
 
 
 @app.get('/runs/status')

@@ -5,10 +5,9 @@ functions for it, so the file layout and the rule for "is the latest run done?" 
 
     GET /instruments               the universe the collector last used (JSON)
     GET /bars/{bar_size}           bars as a Parquet file, complete and untruncated
-    GET /runs                      run records, newest first (JSON)
-    GET /runs/latest               the newest run record
+    GET /runs                      run records, newest first (JSON); ?limit=1 is the latest
     GET /runs/status               is the latest scheduled run done, and when is the next one
-    GET /health                    for the container healthcheck
+    GET /health                    answers when the API is up
 
 `GET /docs` lists every parameter. Everything is in `app.py`.
 """

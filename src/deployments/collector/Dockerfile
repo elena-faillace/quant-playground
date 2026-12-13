@@ -1,4 +1,5 @@
-# The collector image: a service that runs a collection pass on a schedule (`collector-service`).
+# The collector image: a service that runs a collection pass on a schedule (`collector-service`),
+# and starts one when asked over HTTP on port 4220.
 # `collect-bars` is installed too, for a one-off pass from the container's terminal.
 #
 # Build it from the REPOSITORY ROOT, because the lock file lives there:
@@ -32,5 +33,6 @@ RUN uv sync --frozen --no-dev --package collector
 RUN useradd --uid 1000 --create-home collector && mkdir /data && chown collector /data
 USER collector
 VOLUME /data
+EXPOSE 4220
 
 ENTRYPOINT ["collector-service"]

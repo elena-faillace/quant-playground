@@ -70,3 +70,19 @@ def test_asking_for_bars_after_the_connection_closed_fails_at_once_instead_of_ti
 
     with pytest.raises(ConnectionLost):
         session.request_history(Contract(), 'TRADES', '1 M', '1d')
+
+
+def test_the_end_time_reaches_ibkr():
+    session = IBSession()
+    sent = []
+
+    def answer_at_once(request_id, contract, end, *rest):
+        sent.append(end)
+        session.request_finished[request_id].set()
+
+    session.reqHistoricalData = answer_at_once
+
+    session.request_history(Contract(), 'TRADES', '5 D', '1d', end='20261110-06:00:00')
+    session.request_history(Contract(), 'TRADES', '1 M', '1d')
+
+    assert sent == ['20261110-06:00:00', '']

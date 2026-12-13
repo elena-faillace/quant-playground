@@ -340,20 +340,24 @@ name = "collector"
 version = "0.1.0"
 source = { editable = "src/deployments/collector" }
 dependencies = [
+    { name = "fastapi" },
     { name = "nautilus-ibapi" },
     { name = "polars" },
     { name = "protobuf" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
+    { name = "uvicorn" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "fastapi", specifier = ">=0.115" },
     { name = "nautilus-ibapi", specifier = ">=10.46.1" },
     { name = "polars", specifier = ">=2.1.0" },
     { name = "protobuf", specifier = ">=7.36.2" },
     { name = "python-dotenv", specifier = ">=1.1.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
+    { name = "uvicorn", specifier = ">=0.34" },
 ]
 
 [[package]]

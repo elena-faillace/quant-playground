@@ -1,9 +1,11 @@
 """Tests for the run records: what each collection run leaves behind."""
 
+import json
 from datetime import datetime, timezone
 
 from collector_marketdata.instruments.universe import Instrument
 from collector_marketdata.runs.outcomes import CollectionOutcome
+from collector_marketdata.runs.request import CollectionRequest
 from collector_marketdata.runs.run_log import (
     FAILED,
     PARTIAL,
@@ -12,7 +14,9 @@ from collector_marketdata.runs.run_log import (
     is_done,
     newest_done_run_start,
     read_runs,
+    record_from_json,
     record_from_outcomes,
+    record_to_json,
     write_run,
 )
 
@@ -115,3 +119,36 @@ def test_the_newest_done_run_skips_runs_that_left_an_error(tmp_path):
     write_run(later_with_error, tmp_path)
 
     assert newest_done_run_start(tmp_path) == STARTED
+
+
+# ---- the request a run was asked to do ----
+
+SOME_OF_IT = CollectionRequest(
+    symbols=('SPY', 'QQQ'), bar_sizes=('1d',),
+    start=datetime(2026, 11, 1, tzinfo=timezone.utc), end=datetime(2026, 12, 1, tzinfo=timezone.utc),
+)
+
+
+def test_the_request_survives_being_written_and_read_back(tmp_path):
+    record = RunRecord('request', STARTED, FINISHED, SUCCEEDED, request=SOME_OF_IT)
+    write_run(record, tmp_path)
+
+    assert read_runs(tmp_path) == [record]
+
+
+def test_a_record_written_before_requests_existed_reads_as_everything():
+    old_text = record_to_json(RunRecord('scheduled', STARTED, FINISHED, SUCCEEDED))
+    without_request = json.dumps({key: value for key, value in json.loads(old_text).items() if key != 'request'})
+
+    assert record_from_json(without_request).request == CollectionRequest()
+
+
+def test_a_run_for_some_instruments_is_not_done_however_well_it_went():
+    assert not is_done(RunRecord('request', STARTED, FINISHED, SUCCEEDED, request=SOME_OF_IT))
+    assert is_done(RunRecord('request', STARTED, FINISHED, SUCCEEDED))
+
+
+def test_a_run_for_some_instruments_does_not_count_as_the_newest_done_run(tmp_path):
+    write_run(RunRecord('request', STARTED, FINISHED, SUCCEEDED, request=SOME_OF_IT), tmp_path)
+
+    assert newest_done_run_start(tmp_path) is None

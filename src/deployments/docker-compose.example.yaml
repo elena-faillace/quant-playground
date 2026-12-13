@@ -13,7 +13,8 @@
 # The gateway logs in to IBKR ("healthy" means logged in). The collector waits for that, then stays
 # running: it collects at the scheduled time on the days below (and every hour it checks whether the
 # latest scheduled run is done, so a failed or missed run is tried again within the hour). Each run leaves a record in <data folder>/meta/collector_runs/.
-# For a one-off pass, open a terminal in the collector container and run: collect-bars
+# To collect now, POST to the collector on port 4220 (see the README); or, for a one-off full pass,
+# open a terminal in the collector container and run: collect-bars
 # The API container serves the stored data on port 4200 of the NAS (open it over Tailscale, and never
 # forward the port on the router: the API has no login of its own). Open /docs on it to see every endpoint.
 # To update: set the version in all three image lines below, then recreate the project.
@@ -28,7 +29,7 @@ x-schedule: &schedule
 
 services:
   gateway:
-    image: ghcr.io/elena-faillace/quant-gateway:0.3.0
+    image: ghcr.io/elena-faillace/quant-gateway:0.3.1
     container_name: quant-gateway
     init: true
     restart: unless-stopped
@@ -44,7 +45,7 @@ services:
     # No published ports: only containers on this compose network can reach gateway:4004.
 
   collector:
-    image: ghcr.io/elena-faillace/quant-collector:0.3.0
+    image: ghcr.io/elena-faillace/quant-collector:0.3.1
     container_name: quant-collector
     restart: unless-stopped        # a service: it waits for the next scheduled run
     user: "1000:10"                 # the NAS user and group that own the data folder (`id`)
@@ -56,7 +57,10 @@ services:
       PYTHONUNBUFFERED: "1"         # show progress lines in the log as they happen
       <<: *schedule
       LOG_LEVEL: INFO               # WARNING hides IBKR's informational notices
+      COLLECTOR_PORT: "4220"        # where the service takes requests to collect now (POST /collections)
       TZ: UTC
+    ports:
+      - "4220:4220"                 # reach it over Tailscale only; there is no login. See the README
     volumes:
       - /volume1/CHANGE_ME/market-data:/data   # your NAS data folder; create it in the Files app first
     depends_on:
@@ -65,7 +69,7 @@ services:
     mem_limit: 512m
 
   api:
-    image: ghcr.io/elena-faillace/quant-api:0.3.0
+    image: ghcr.io/elena-faillace/quant-api:0.3.1
     container_name: quant-api
     restart: unless-stopped
     user: "1000:10"                 # same as the collector
@@ -76,16 +80,12 @@ services:
       LOG_LEVEL: INFO
       TZ: UTC
     ports:
-      - "4200:4200"                 # our services use 42xx: this API 4200, later the dashboard 4210 and the collector 4220
+      - "4200:4200"                 # our services use 42xx: this API 4200, the collector 4220, later the dashboard 4210
     volumes:
       - /volume1/CHANGE_ME/market-data:/data   # the same data folder as the collector
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4200/health')"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
     mem_limit: 1g
     # No depends_on: it serves the stored files even while the Gateway or the collector is down.
+    # No healthcheck: only the Gateway's matters. GET /health answers when you want to know the API is up.
 
 volumes:
   gateway-settings:

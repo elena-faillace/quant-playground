@@ -1,4 +1,5 @@
 """`collector-service`: collects at the scheduled time, day after day, and tries again if a run failed.
+It also listens for requests to collect now (trigger.py).
 
 The loop is one rule: wake up at the next scheduled time or in an hour, whichever comes first,
 and ask "is the latest scheduled run done?". If not, run now. That single check covers
@@ -9,9 +10,13 @@ failed run (a failed run is not done, so the next hourly check tries again).
 import logging
 import signal
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 
+import uvicorn
+
+from collector_marketdata import trigger
 from collector_marketdata.collect import execute_run
 from collector_marketdata.config import CHECK_EVERY_SECONDS
 from collector_marketdata.logging_setup import configure_logging
@@ -41,6 +46,15 @@ def main() -> int:
         f'Service started. Schedule: {settings.schedule_days} at {settings.schedule_time} {settings.schedule_timezone}; '
         f'checking every {CHECK_EVERY_SECONDS // 60} min; data folder {settings.data_root}'
     )
+
+    # The requests are answered on their own thread; the run lock keeps them and the loop from overlapping.
+    # log_config=None lets uvicorn's lines use our UTC time format.
+    threading.Thread(
+        target=uvicorn.run,
+        args=(trigger.app,),
+        kwargs={'host': '0.0.0.0', 'port': settings.collector_port, 'log_config': None},
+        daemon=True,
+    ).start()
 
     while True:
         now = datetime.now(timezone.utc)

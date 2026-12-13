@@ -23,6 +23,7 @@ when runs happen (schedule).
 Two commands wire it together:
     collect.py   one pass now           `uv run collect-bars`
     service.py   a pass on a schedule   `collector-service` (what the container runs)
+    trigger.py   a pass on request      POST /collections, answered by the service on port 4220
 
 Every assumption (folders, windows, timeouts, schedule defaults, log format) is in `config.py`.
 """

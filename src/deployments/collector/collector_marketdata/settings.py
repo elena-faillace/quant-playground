@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 
 from collector_marketdata.config import (
     DEFAULT_CLIENT_ID,
+    DEFAULT_COLLECTOR_PORT,
     DEFAULT_DATA_ROOT,
     DEFAULT_LOG_LEVEL,
     DEFAULT_SCHEDULE_DAYS,
@@ -33,6 +34,7 @@ class Settings:
     schedule_days: str = DEFAULT_SCHEDULE_DAYS
     schedule_timezone: str = DEFAULT_SCHEDULE_TIMEZONE
     log_level: str = DEFAULT_LOG_LEVEL
+    collector_port: int = int(DEFAULT_COLLECTOR_PORT)    # where the service takes requests to collect
 
 
 def load_settings() -> Settings:
@@ -53,4 +55,5 @@ def load_settings() -> Settings:
         schedule_days=os.getenv('SCHEDULE_DAYS', DEFAULT_SCHEDULE_DAYS),
         schedule_timezone=os.getenv('SCHEDULE_TIMEZONE', DEFAULT_SCHEDULE_TIMEZONE),
         log_level=os.getenv('LOG_LEVEL', DEFAULT_LOG_LEVEL).upper(),
+        collector_port=int(os.getenv('COLLECTOR_PORT', DEFAULT_COLLECTOR_PORT)),
     )

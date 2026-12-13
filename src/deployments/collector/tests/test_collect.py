@@ -1,5 +1,6 @@
 """Tests for the retry loop of a collection run. No TWS: a stand-in function answers instead of IBKR."""
 
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
@@ -8,6 +9,7 @@ from collector_marketdata.collect import retry_unsuccessful
 from collector_marketdata.ibkr.session import ConnectionLost
 from collector_marketdata.instruments.universe import Instrument
 from collector_marketdata.runs.outcomes import CollectionOutcome, is_successful
+from collector_marketdata.runs.request import CollectionRequest
 from collector_marketdata.runs.run_lock import run_lock
 from collector_marketdata.runs.run_log import (
     FAILED,
@@ -106,9 +108,9 @@ def settings_for(data_root) -> Settings:
 
 
 def test_a_pass_that_breaks_is_recorded_as_failed_instead_of_stopping_the_service(tmp_path, monkeypatch):
-    def gateway_is_down(settings):
+    def gateway_is_down(settings, request):
         raise RuntimeError('No response from TWS/Gateway')
-    monkeypatch.setattr(collect, 'collect_everything', gateway_is_down)
+    monkeypatch.setattr(collect, 'collect', gateway_is_down)
 
     record = collect.execute_run(settings_for(tmp_path), trigger='scheduled')
 
@@ -118,7 +120,7 @@ def test_a_pass_that_breaks_is_recorded_as_failed_instead_of_stopping_the_servic
 
 
 def test_a_good_pass_is_recorded_with_its_summary_and_trigger(tmp_path, monkeypatch):
-    monkeypatch.setattr(collect, 'collect_everything', lambda settings: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'collect', lambda settings, request: ([outcome('SPY', 'ok')], 0))
     monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
     monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
 
@@ -129,9 +131,9 @@ def test_a_good_pass_is_recorded_with_its_summary_and_trigger(tmp_path, monkeypa
 
 
 def test_a_pass_is_skipped_and_nothing_is_recorded_while_another_is_running(tmp_path, monkeypatch):
-    def must_not_run(settings):
+    def must_not_run(settings, request):
         raise AssertionError('the pass should have been skipped')
-    monkeypatch.setattr(collect, 'collect_everything', must_not_run)
+    monkeypatch.setattr(collect, 'collect', must_not_run)
 
     with run_lock(tmp_path):
         record = collect.execute_run(settings_for(tmp_path), trigger='manual')
@@ -141,9 +143,9 @@ def test_a_pass_is_skipped_and_nothing_is_recorded_while_another_is_running(tmp_
 
 
 def test_a_connection_lost_mid_pass_is_recorded_as_a_failed_run(tmp_path, monkeypatch):
-    def gateway_disappears(settings):
+    def gateway_disappears(settings, request):
         raise ConnectionLost()
-    monkeypatch.setattr(collect, 'collect_everything', gateway_disappears)
+    monkeypatch.setattr(collect, 'collect', gateway_disappears)
 
     record = collect.execute_run(settings_for(tmp_path), trigger='scheduled')
 
@@ -180,9 +182,9 @@ def test_a_failed_run_says_it_will_be_tried_again():
 
 
 def test_an_unreachable_gateway_is_logged_as_one_line_without_a_traceback(tmp_path, monkeypatch, caplog):
-    def gateway_disappears(settings):
+    def gateway_disappears(settings, request):
         raise ConnectionLost()
-    monkeypatch.setattr(collect, 'collect_everything', gateway_disappears)
+    monkeypatch.setattr(collect, 'collect', gateway_disappears)
 
     collect.execute_run(settings_for(tmp_path), trigger='scheduled')
 
@@ -192,11 +194,65 @@ def test_an_unreachable_gateway_is_logged_as_one_line_without_a_traceback(tmp_pa
 
 
 def test_an_unexpected_error_is_logged_with_its_traceback(tmp_path, monkeypatch, caplog):
-    def a_bug(settings):
+    def a_bug(settings, request):
         raise ValueError('a bug')
-    monkeypatch.setattr(collect, 'collect_everything', a_bug)
+    monkeypatch.setattr(collect, 'collect', a_bug)
 
     collect.execute_run(settings_for(tmp_path), trigger='scheduled')
 
     errors = [record for record in caplog.records if record.levelname == 'ERROR']
     assert errors[0].exc_info is not None
+
+
+# ---- a request: what is asked for reaches the run, its record and its log ----
+
+SOME_OF_IT = CollectionRequest(symbols=('SPY',), bar_sizes=('1d',))
+
+
+def test_a_run_records_what_it_was_asked_for(tmp_path, monkeypatch):
+    monkeypatch.setattr(collect, 'collect', lambda settings, request: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
+    monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
+
+    record = collect.execute_run(settings_for(tmp_path), trigger='request', request=SOME_OF_IT)
+
+    assert record.request == SOME_OF_IT
+    assert read_runs(tmp_path)[0].request == SOME_OF_IT
+
+
+def test_the_start_line_says_what_is_collected(tmp_path, monkeypatch, caplog):
+    caplog.set_level('INFO')
+    monkeypatch.setattr(collect, 'collect', lambda settings, request: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
+    monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
+
+    collect.execute_run(settings_for(tmp_path), trigger='request', request=SOME_OF_IT)
+
+    assert 'Run started (trigger: request; SPY; 1d; recent window)' in caplog.messages
+
+
+def test_a_run_for_some_instruments_does_not_promise_another_try():
+    run = replace(a_run('failed', seconds=5), request=SOME_OF_IT)
+
+    assert collect.finish_line(run) == 'Run failed after 5s.'
+
+
+def test_collecting_asks_only_for_what_the_request_names(tmp_path, monkeypatch):
+    asked = []
+
+    @contextmanager
+    def fake_session(settings):
+        yield 'a session'
+
+    def fake_collect_bars(session, instrument, bar_size, window, data_root, attempts=1):
+        asked.append((instrument.symbol, bar_size, window))
+        return CollectionOutcome(instrument, bar_size, 'ok', rows_fetched=1, detail='')
+
+    monkeypatch.setattr(collect, 'load_universe', lambda path: [instrument('SPY'), instrument('QQQ')])
+    monkeypatch.setattr(collect, 'ib_session', fake_session)
+    monkeypatch.setattr(collect, 'collect_bars', fake_collect_bars)
+
+    outcomes, rounds = collect.collect(settings_for(tmp_path), SOME_OF_IT)
+
+    assert asked == [('SPY', '1d', ('1 M', ''))]
+    assert rounds == 0

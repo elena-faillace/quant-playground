@@ -2,6 +2,7 @@
 
 import io
 import tempfile
+from dataclasses import replace
 from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
@@ -143,11 +144,10 @@ def test_runs_are_listed_newest_first_and_can_be_limited(client, tmp_path):
 
     assert [r['started_at'] for r in everything] == ['2026-12-03T23:30:00Z', '2026-12-02T23:30:00Z', '2026-12-01T23:30:00Z']
     assert len(newest_only) == 1
-    assert client.get('/runs/latest').json()['started_at'] == '2026-12-03T23:30:00Z'
+    assert newest_only[0]['started_at'] == '2026-12-03T23:30:00Z'
 
 
-def test_latest_run_with_no_runs_is_a_404(client):
-    assert client.get('/runs/latest').status_code == 404
+def test_with_no_runs_the_list_is_empty(client):
     assert client.get('/runs').json() == []
 
 
@@ -204,3 +204,13 @@ def test_a_plain_date_bound_on_minute_bars_means_midnight_utc(client, tmp_path):
 
     assert response.status_code == 200
     assert bars_from(response)['ts'].to_list() == [moments[1]]
+
+
+def test_runs_can_be_filtered_by_what_started_them(client, tmp_path):
+    started = datetime(2026, 12, 1, 23, 30, tzinfo=timezone.utc)
+    write_run(run(started), tmp_path)
+    write_run(replace(run(started + timedelta(hours=1)), trigger='request'), tmp_path)
+
+    triggers = [r['trigger'] for r in client.get('/runs', params={'trigger': 'scheduled'}).json()]
+
+    assert triggers == ['scheduled']
