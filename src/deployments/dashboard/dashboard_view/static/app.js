@@ -42,8 +42,8 @@ function drawChart(element) {
     showlegend: false,
     hovermode: 'x unified',
     dragmode: 'pan',
-    // A date axis places each bar at its real time, so a weekend, a night or missing data shows as empty space.
-    xaxis: { type: 'date', rangeslider: { visible: false }, showgrid: false, automargin: true },
+    // A category axis puts the bars side by side, so weekends and nights leave no empty gaps.
+    xaxis: { type: 'category', nticks: element.clientWidth < 600 ? 3 : 6, tickangle: 0, rangeslider: { visible: false }, showgrid: false, automargin: true },
     yaxis: { side: 'right', domain: hasVolume ? [0.25, 1] : [0, 1], gridcolor: colour('--line'), zeroline: false, automargin: true },
     yaxis2: { side: 'right', domain: [0, 0.18], showgrid: false, showticklabels: false },
   };

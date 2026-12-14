@@ -30,7 +30,7 @@ API_URL = os.getenv('API_URL', 'http://localhost:4200').rstrip('/')
 DEFAULT_PORT = '4210'
 RECENT_RUNS = 10
 MAX_BARS = 5000     # a chart of more bars than this is slow, most of all on a phone
-RANGES = {'1 week': 7, '1 month': 30, '3 months': 91, '1 year': 365, 'Everything stored': 0}     # label: days, 0 is no limit
+RANGES = {'1 week': 7, '1 month': 30, '3 months': 91, '6 months': 182, '1 year': 365, 'Everything stored': 0}     # label: days, 0 is no limit
 DEFAULT_RANGE_DAYS = 30
 DEFAULT_SYMBOL = 'SPY'
 
