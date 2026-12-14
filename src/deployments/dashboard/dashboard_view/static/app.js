@@ -1,12 +1,13 @@
-// The page script. It does two things:
+// The page script. It does three things:
 //   1. draws a chart wherever HTMX has just placed one (a div with a data-chart attribute),
-//   2. lets the "data unavailable" answer from the server show up instead of being dropped.
+//   2. filters the instrument catalogue as you type,
+//   3. lets the "data unavailable" answer from the server show up instead of being dropped.
 
 // The colour of a CSS variable from style.css, so the charts follow the light or dark theme.
 const colour = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 // One function per kind of chart: it turns the bars into the main Plotly trace.
-// To add a chart, add a function here and an <option> in templates/charts.html.
+// To add a chart, add a function here and an <option> in templates/prices.html.
 const priceTrace = {
   candlestick: (bars) => ({
     type: 'candlestick', x: bars.x, open: bars.open, high: bars.high, low: bars.low, close: bars.close,
@@ -35,7 +36,7 @@ function drawChart(element) {
   }
 
   const layout = {
-    margin: { l: 8, r: 8, t: 8, b: 8 },
+    margin: { l: 4, r: 4, t: 4, b: 4 },
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
     font: { family: getComputedStyle(document.body).fontFamily, size: 12, color: colour('--muted') },
@@ -63,3 +64,40 @@ document.body.addEventListener('htmx:beforeSwap', (event) => {
     event.detail.isError = false;
   }
 });
+
+// ---- The instrument catalogue (templates/prices.html) ----
+
+const catalogue = document.querySelector('.catalogue');
+if (catalogue) {
+  const search = catalogue.querySelector('input[type=search]');
+
+  // Show only the instruments that match the search text and the role (in every category), and, in the
+  // instrument panel, only the chosen category. The category panel counts the matches of each category.
+  function filterCatalogue() {
+    const text = search.value.trim().toLowerCase();
+    const role = catalogue.querySelector('[name=role]:checked').value;
+    const chosen = catalogue.querySelector('[name=category]:checked').value;    // '' means everything
+    catalogue.querySelectorAll('.group').forEach((group) => {
+      let matching = 0;
+      group.querySelectorAll('.item').forEach((item) => {
+        const matches = item.dataset.search.includes(text) && (role === 'all' || item.dataset.role === role);
+        item.hidden = !matches;
+        matching += matches;
+      });
+      group.hidden = matching === 0 || (chosen !== '' && group.dataset.group !== chosen);
+      const row = catalogue.querySelector(`.cat[data-group="${CSS.escape(group.dataset.group)}"]`);
+      row.querySelector('.count').textContent = matching;
+      row.hidden = matching === 0;
+    });
+    const everything = catalogue.querySelector('.cat[data-tone=all] .count');
+    everything.textContent = [...catalogue.querySelectorAll('.item')].filter((item) => !item.hidden).length;
+  }
+  search.addEventListener('input', filterCatalogue);
+  catalogue.querySelectorAll('[name=role], [name=category]').forEach((radio) => radio.addEventListener('change', filterCatalogue));
+  filterCatalogue();
+
+  // Open the instrument panel at the selected instrument.
+  const list = catalogue.querySelector('.list');
+  const selected = catalogue.querySelector('[name=symbol]:checked').closest('.item');
+  list.scrollTop = selected.offsetTop - list.offsetTop - list.clientHeight / 2;
+}

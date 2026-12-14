@@ -51,7 +51,7 @@ The tests need no TWS connection.
 
 ## The dashboard
 
-`dashboard-service` is a web page with two views: **Status** (did the nightly run happen, and what the latest runs did) and **Charts** (the stored bars of any instrument, as candlesticks or OHLC bars). It has no access to the data files: it reads everything from the data API, so it needs `API_URL`.
+`dashboard-service` is a web page with two views: **Status** (did the nightly run happen, and what the latest runs did) and **Prices** (a catalogue of every instrument, grouped by category and searchable, with its stored bars as candlesticks or OHLC bars). It has no access to the data files: it reads everything from the data API, so it needs `API_URL`.
 
 Put the NAS's address in `src/quant_playground/.env` (the file the collector already reads; see `.env.example`), then:
 

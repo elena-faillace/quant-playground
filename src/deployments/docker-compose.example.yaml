@@ -17,7 +17,7 @@
 # open a terminal in the collector container and run: collect-bars
 # The API container serves the stored data on port 4200 of the NAS (open it over Tailscale, and never
 # forward the port on the router: the API has no login of its own). Open /docs on it to see every endpoint.
-# The dashboard container shows the run status and charts at port 4210 (same rule: Tailscale only). It asks the API
+# The dashboard container shows the run status and prices at port 4210 (same rule: Tailscale only). It asks the API
 # container, so it needs no data folder.
 # To update: set the version in all four image lines below, then recreate the project.
 

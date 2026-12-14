@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <title>{% block title %}Status{% endblock %} - Quant Playground</title>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx-2.0.4.min.js" defer></script>
@@ -15,7 +15,7 @@
     <a class="brand" href="/">Quant Playground</a>
     <nav>
       <a href="/" {% if page == 'status' %}aria-current="page"{% endif %}>Status</a>
-      <a href="/charts" {% if page == 'charts' %}aria-current="page"{% endif %}>Charts</a>
+      <a href="/prices" {% if page == 'prices' %}aria-current="page"{% endif %}>Prices</a>
     </nav>
   </header>
   <main>

@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% block title %}Prices{% endblock %}
+{% block head %}<script src="/static/plotly-finance-3.0.1.min.js" defer></script>{% endblock %}
+{% block content %}
+{# One form holds everything you can choose: the instrument (the list on the left), the bar size, the range and the kind of chart.
+   A change in any of them asks for a new panel, and so does opening the page. The lists on the left only hide rows,
+   so a change inside .browse asks for nothing. #}
+<form class="workspace" hx-get="/panels/chart" hx-target="#chart-panel" hx-trigger="load, change[!target.closest('.browse')]" hx-indicator="#chart-panel">
+
+  {# Three panels side by side: categories, the instruments of the chosen category, then the chart.
+     The first two are one fixed box; the search and the role filter cut across all categories.
+     Everything marked .browse only filters the lists, so a change in it asks for no new chart. #}
+  <nav class="catalogue" aria-label="Instruments">
+    <div class="filters browse">
+      <input type="search" placeholder="Search" aria-label="Search the catalogue" autocomplete="off">
+      <fieldset class="segmented">
+        <legend class="sr-only">Role</legend>
+        <label><input type="radio" name="role" value="all" checked><span>All</span></label>
+        <label><input type="radio" name="role" value="signal"><span>Signal</span></label>
+        <label><input type="radio" name="role" value="tradable"><span>Tradable</span></label>
+      </fieldset>
+    </div>
+    <div class="columns">
+      <div class="categories browse">
+        <label class="cat" data-tone="all">
+          <input type="radio" name="category" value="" {% if not default_group %}checked{% endif %}>
+          <span>Everything</span><span class="count">{{ groups.values()|map('length')|sum }}</span>
+        </label>
+        {% for group, instruments in groups.items() %}
+        <label class="cat" data-tone="{{ loop.index0 % 8 }}" data-group="{{ group }}">
+          <input type="radio" name="category" value="{{ group }}" {% if group == default_group %}checked{% endif %}>
+          <span>{{ group }}</span><span class="count">{{ instruments|length }}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="list">
+        {% for group, instruments in groups.items() %}
+        <section class="group" data-tone="{{ loop.index0 % 8 }}" data-group="{{ group }}">
+          <h2>{{ group }}</h2>
+          {% for instrument in instruments %}
+          <label class="item" data-role="{{ instrument.role }}" data-search="{{ [instrument.symbol, instrument.exchange, instrument.sec_type, group]|join(' ')|lower }}">
+            <input type="radio" name="symbol" value="{{ instrument.symbol }}" {% if instrument.symbol == default_symbol %}checked{% endif %}>
+            <span class="symbol">{{ instrument.symbol }}</span>
+            <span class="meta">{{ instrument.exchange }}{% if '1min' not in instrument.bar_sizes %}, daily only{% endif %}</span>
+          </label>
+          {% endfor %}
+        </section>
+        {% endfor %}
+      </div>
+    </div>
+  </nav>
+
+  <section class="view">
+    <div class="controls">
+      <fieldset class="segmented">
+        <legend class="sr-only">Bars</legend>
+        <label><input type="radio" name="bar_size" value="1d" checked><span>Daily</span></label>
+        <label><input type="radio" name="bar_size" value="1min"><span>1 min</span></label>
+      </fieldset>
+      <fieldset class="segmented">
+        <legend class="sr-only">Range</legend>
+        {% for label, days in ranges.items() %}
+        <label><input type="radio" name="days" value="{{ days }}" {% if days == default_range_days %}checked{% endif %}><span>{{ label }}</span></label>
+        {% endfor %}
+      </fieldset>
+      <select name="kind" aria-label="Chart type">
+        <option value="candlestick">Candlesticks</option>
+        <option value="ohlc">OHLC bars</option>
+      </select>
+    </div>
+    <div id="chart-panel" aria-live="polite"></div>
+  </section>
+</form>
+{% endblock %}

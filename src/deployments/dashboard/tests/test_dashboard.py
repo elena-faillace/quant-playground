@@ -11,9 +11,9 @@ from dashboard_view import app as dashboard
 from fastapi.testclient import TestClient
 
 INSTRUMENTS = [
-    {'symbol': 'SPY', 'group': 'Risk appetite'},
-    {'symbol': 'EURUSD', 'group': 'FX spot'},
-    {'symbol': 'QQQ', 'group': 'Risk appetite'},
+    {'symbol': 'SPY', 'group': 'Risk appetite', 'exchange': 'ARCA', 'currency': 'USD', 'sec_type': 'STK', 'role': 'signal', 'bar_sizes': ['1d', '1min']},
+    {'symbol': 'EURUSD', 'group': 'FX spot', 'exchange': 'IDEALPRO', 'currency': 'USD', 'sec_type': 'CASH', 'role': 'tradable', 'bar_sizes': ['1d', '1min']},
+    {'symbol': 'VIX', 'group': 'Risk appetite', 'exchange': 'CBOE', 'currency': 'USD', 'sec_type': 'IND', 'role': 'signal', 'bar_sizes': ['1d']},
 ]
 LATEST_DUE = '2026-12-11T23:30:00Z'
 NEXT_DUE = '2026-12-14T23:30:00Z'
@@ -151,12 +151,14 @@ def test_status_page_is_a_shell_that_loads_its_panel(client):
     assert 'Quant Playground' in page
 
 
-def test_charts_page_groups_the_instruments_and_preselects_spy(client):
-    page = client.get('/charts').text
+def test_prices_page_is_a_catalogue_by_group_with_spy_selected(client):
+    page = client.get('/prices').text
 
-    assert '<optgroup label="FX spot">' in page
-    assert page.index('EURUSD') < page.index('<optgroup label="Risk appetite">') < page.index('SPY')
-    assert '<option selected>SPY</option>' in page
+    assert page.index('<h2>FX spot</h2>') < page.index('>EURUSD<') < page.index('<h2>Risk appetite</h2>') < page.index('class="symbol">SPY<')
+    assert 'value="SPY" checked' in page
+    assert 'name="category" value="Risk appetite" checked' in page         # the panel of SPY's category is the one shown
+    assert 'data-role="tradable"' in page and 'data-role="signal"' in page      # what the role filter reads
+    assert 'CBOE, daily only' in page                                            # an instrument without minute bars says so
 
 
 def test_chart_panel_hands_the_bars_to_the_browser(client, fake_api):
@@ -167,6 +169,7 @@ def test_chart_panel_hands_the_bars_to_the_browser(client, fake_api):
     assert chart['x'] == ['2026-12-01', '2026-12-02', '2026-12-03']
     assert chart['close'] == [100.0, 101.0, 103.02]
     assert '103.02' in page and '+2.00%' in page      # last close, change on the bar before
+    assert 'Risk appetite, ARCA, USD' in page         # what the catalogue knows about the instrument
     asked = fake_api.calls[-1].url
     assert asked.params['symbol'] == 'SPY'
     assert asked.params['start'] == (datetime.now(timezone.utc) - timedelta(days=30)).date().isoformat()
@@ -213,7 +216,7 @@ def test_a_page_says_when_the_api_cannot_be_reached(monkeypatch):
 
     monkeypatch.setattr(dashboard, 'api', httpx.Client(base_url='http://api', transport=httpx.MockTransport(refuse)))
 
-    response = TestClient(dashboard.app).get('/charts')
+    response = TestClient(dashboard.app).get('/prices')
 
     assert response.status_code == 502
     assert "Cannot reach the data API" in response.text

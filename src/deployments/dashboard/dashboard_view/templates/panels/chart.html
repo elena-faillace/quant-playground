@@ -1,12 +1,15 @@
 {% if chart %}
+<div class="quote">
+  <h1>{{ symbol }}</h1>
+  <span class="last">{{ figures.last_close|price }}</span>
+  {% if figures.change is not none %}
+  <span class="change" data-direction="{{ 'up' if figures.change >= 0 else 'down' }}">{{ '%+.2f'|format(figures.change * 100) }}%</span>
+  {% endif %}
+  <span class="meta">{{ instrument.group }}, {{ instrument.exchange }}, {{ instrument.currency }}</span>
+</div>
 <dl class="figures">
-  <div><dt>{{ symbol }} last close</dt><dd>{{ figures.last_close|price }}</dd></div>
-  <div><dt>Change on the bar before</dt>
-    <dd {% if figures.change is not none %}data-direction="{{ 'up' if figures.change >= 0 else 'down' }}"{% endif %}>
-      {% if figures.change is none %}none{% else %}{{ '%+.2f'|format(figures.change * 100) }}%{% endif %}
-    </dd></div>
-  <div><dt>High in range</dt><dd>{{ figures.high|price }}</dd></div>
-  <div><dt>Low in range</dt><dd>{{ figures.low|price }}</dd></div>
+  <div><dt>High</dt><dd>{{ figures.high|price }}</dd></div>
+  <div><dt>Low</dt><dd>{{ figures.low|price }}</dd></div>
   <div><dt>Last bar</dt><dd>{{ figures.last_bar }}</dd></div>
 </dl>
 {# static/app.js draws the chart from this data. #}

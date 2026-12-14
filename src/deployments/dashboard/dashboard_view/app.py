@@ -1,7 +1,7 @@
 """The dashboard: its pages and page panels, built from the data API, and `dashboard-service`, the command that serves them.
 
 A page is plain HTML. It loads its panels from the routes under /panels with HTMX, so a panel can be
-refreshed on its own, and the charts are drawn in the browser by Plotly (static/app.js). Nothing here
+refreshed on its own, and the prices are drawn in the browser by Plotly (static/app.js). Nothing here
 reads the data files: every number comes from the data API at API_URL.
 """
 
@@ -30,7 +30,7 @@ API_URL = os.getenv('API_URL', 'http://localhost:4200').rstrip('/')
 DEFAULT_PORT = '4210'
 RECENT_RUNS = 10
 MAX_BARS = 5000     # a chart of more bars than this is slow, most of all on a phone
-RANGES = {'1 week': 7, '1 month': 30, '3 months': 91, '6 months': 182, '1 year': 365, 'Everything stored': 0}     # label: days, 0 is no limit
+RANGES = {'1W': 7, '1M': 30, '3M': 91, '6M': 182, '1Y': 365, 'All': 0}     # label: days, 0 is no limit
 DEFAULT_RANGE_DAYS = 30
 DEFAULT_SYMBOL = 'SPY'
 
@@ -89,21 +89,23 @@ def status_page(request: Request):
     return templates.TemplateResponse(request, 'status.html', {'page': 'status'})
 
 
-@app.get('/charts', include_in_schema=False)
-def charts_page(request: Request):
+@app.get('/prices', include_in_schema=False)
+def prices_page(request: Request):
     instruments = ask_api('/instruments').json()
-    symbols_by_group: dict[str, list[str]] = {}
+    groups: dict[str, list[dict]] = {}
     for instrument in sorted(instruments, key=lambda instrument: instrument['symbol']):
-        symbols_by_group.setdefault(instrument['group'], []).append(instrument['symbol'])
+        groups.setdefault(instrument['group'], []).append(instrument)
     symbols = [instrument['symbol'] for instrument in instruments]
+    default_symbol = DEFAULT_SYMBOL if DEFAULT_SYMBOL in symbols else min(symbols)
     context = {
-        'page': 'charts',
-        'symbols_by_group': dict(sorted(symbols_by_group.items())),
-        'default_symbol': DEFAULT_SYMBOL if DEFAULT_SYMBOL in symbols else min(symbols),
+        'page': 'prices',
+        'groups': dict(sorted(groups.items())),
+        'default_symbol': default_symbol,
+        'default_group': next(instrument['group'] for instrument in instruments if instrument['symbol'] == default_symbol),
         'ranges': RANGES,
         'default_range_days': DEFAULT_RANGE_DAYS,
     }
-    return templates.TemplateResponse(request, 'charts.html', context)
+    return templates.TemplateResponse(request, 'prices.html', context)
 
 
 @app.get('/panels/status', include_in_schema=False)
@@ -120,12 +122,13 @@ def chart_panel(
     days: int = DEFAULT_RANGE_DAYS,
     kind: Literal['candlestick', 'ohlc'] = 'candlestick',
 ):
+    instrument = next((found for found in ask_api('/instruments').json() if found['symbol'] == symbol), {})
     params = {'symbol': symbol}
     if days:
         params['start'] = (datetime.now(timezone.utc) - timedelta(days=days)).date().isoformat()
     bars = pl.read_parquet(io.BytesIO(ask_api(f'/bars/{bar_size}', **params).content))
     if bars.is_empty():
-        return templates.TemplateResponse(request, 'panels/chart.html', {'chart': None, 'symbol': symbol})
+        return templates.TemplateResponse(request, 'panels/chart.html', {'chart': None, 'symbol': symbol, 'instrument': instrument})
 
     # The API's bars are keyed by `date` (daily) or `ts` (minute). The page gets plain lists to draw.
     time_column, time_format = ('date', '%Y-%m-%d') if bar_size == '1d' else ('ts', '%Y-%m-%d %H:%M')
@@ -143,7 +146,7 @@ def chart_panel(
         'low': shown['low'].min(),
         'last_bar': chart['x'][-1],
     }
-    context = {'chart': chart, 'figures': figures, 'symbol': symbol, 'bars_in_range': bars.height, 'shown': shown.height}
+    context = {'chart': chart, 'figures': figures, 'symbol': symbol, 'instrument': instrument, 'bars_in_range': bars.height, 'shown': shown.height}
     return templates.TemplateResponse(request, 'panels/chart.html', context)
 
 

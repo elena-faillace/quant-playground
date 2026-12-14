@@ -23,7 +23,7 @@ Answers that IBKR is expected to give (no permission, no data) are data: return 
 /src/deployments/collector/tests -> pytest suite for the collector
 /src/deployments/api -> the data API (package `api_data`, a uv workspace member): serves the collector's files over HTTP, reusing the `collector_marketdata` package
 /src/deployments/collector/collector_marketdata/trigger.py -> HTTP endpoint (port 4220) that starts a collection now, for everything or named instruments and a time range
-/src/deployments/dashboard -> the web dashboard (package `dashboard_view`, a uv workspace member): status of the runs and charts of the bars, read only through the data API over HTTP (port 4210); HTMX + Plotly, no build step
+/src/deployments/dashboard -> the web dashboard (package `dashboard_view`, a uv workspace member): status of the runs and prices (stored bars), read only through the data API over HTTP (port 4210); HTMX + Plotly, no build step
 /src/deployments/gateway -> IB Gateway image (IBC + Xvfb), run next to the collector on the NAS
 /src/deployments/docker-compose.yml -> how the NAS runs gateway + collector + api + dashboard; images are built on the laptop by release.sh
 
