@@ -33,7 +33,7 @@ def outcome(symbol: str, status: str = 'ok', detail: str = '') -> CollectionOutc
 
 
 def run_started_at(started_at, outcomes):
-    return record_from_outcomes('scheduled', started_at, FINISHED, outcomes, retry_rounds=0, summary='the summary')
+    return record_from_outcomes('scheduled', started_at, FINISHED, outcomes, summary='the summary')
 
 
 def test_a_run_where_everything_worked_succeeded():
@@ -142,6 +142,13 @@ def test_a_record_written_before_requests_existed_reads_as_everything():
     without_request = json.dumps({key: value for key, value in json.loads(old_text).items() if key != 'request'})
 
     assert record_from_json(without_request).request == CollectionRequest()
+
+
+def test_a_record_written_when_runs_had_retry_rounds_still_reads():
+    text = record_to_json(RunRecord('scheduled', STARTED, FINISHED, SUCCEEDED))
+    with_retry_rounds = json.dumps({**json.loads(text), 'retry_rounds': 2})
+
+    assert record_from_json(with_retry_rounds) == record_from_json(text)
 
 
 def test_a_run_that_is_not_a_full_collection_is_not_done_however_well_it_went():

@@ -93,9 +93,17 @@ def test_a_bad_setting_says_which_one_to_fix(time_text, days_text, zone, complai
         parse_schedule(time_text, days_text, zone)
 
 
-def test_the_next_check_is_the_scheduled_time_when_it_is_within_the_hour():
-    assert next_check(WEEKDAYS_AT_2330, utc(2026, 12, 11, 23, 0)) == utc(2026, 12, 11, 23, 30)
+def test_a_run_that_is_not_done_is_tried_again_in_an_hour():
+    assert next_check(WEEKDAYS_AT_2330, utc(2026, 12, 11, 10, 0), latest_run_is_due=True) == utc(2026, 12, 11, 11, 0)
 
 
-def test_the_next_check_is_an_hour_away_when_the_scheduled_time_is_further():
-    assert next_check(WEEKDAYS_AT_2330, utc(2026, 12, 11, 10, 0)) == utc(2026, 12, 11, 11, 0)
+def test_a_run_that_is_not_done_waits_for_the_scheduled_time_if_that_comes_first():
+    assert next_check(WEEKDAYS_AT_2330, utc(2026, 12, 11, 23, 0), latest_run_is_due=True) == utc(2026, 12, 11, 23, 30)
+
+
+def test_a_done_run_sleeps_until_the_next_scheduled_time():
+    assert next_check(WEEKDAYS_AT_2330, utc(2026, 12, 11, 10, 0), latest_run_is_due=False) == utc(2026, 12, 11, 23, 30)
+
+
+def test_a_done_run_on_friday_night_sleeps_through_the_weekend():
+    assert next_check(WEEKDAYS_AT_2330, utc(2026, 12, 12, 0, 5), latest_run_is_due=False) == utc(2026, 12, 14, 23, 30)

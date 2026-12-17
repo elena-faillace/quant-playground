@@ -1,14 +1,13 @@
-"""Tests for the retry loop of a collection run. No TWS: a stand-in function answers instead of IBKR."""
+"""Tests for one collection run. No TWS: a stand-in function answers instead of IBKR."""
 
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 
 from collector_marketdata import collect
-from collector_marketdata.collect import retry_unsuccessful
-from collector_marketdata.ibkr.session import ConnectionLost
+from collector_marketdata.ibkr.session import ConnectionLost, GatewaySilent
 from collector_marketdata.instruments.universe import Instrument
-from collector_marketdata.runs.outcomes import CollectionOutcome, is_successful
+from collector_marketdata.runs.outcomes import CollectionOutcome
 from collector_marketdata.runs.request import CollectionRequest
 from collector_marketdata.runs.run_lock import run_lock
 from collector_marketdata.runs.run_log import (
@@ -32,75 +31,6 @@ def outcome(symbol: str, status: str) -> CollectionOutcome:
     return CollectionOutcome(instrument(symbol), '1d', status, rows_fetched=0, detail='')
 
 
-class StandIn:
-    """Answers each retry from a script, and remembers who was asked and when."""
-
-    def __init__(self, succeed_on_attempt: dict[str, int]):
-        self.succeed_on_attempt = succeed_on_attempt     # symbol -> the attempt number that finally works
-        self.asked: list[str] = []
-
-    def __call__(self, previous: CollectionOutcome) -> CollectionOutcome:
-        symbol = previous.instrument.symbol
-        self.asked.append(symbol)
-        attempts = previous.attempts + 1
-        works = attempts >= self.succeed_on_attempt.get(symbol, 999)
-        return replace(previous, status='ok' if works else 'error', attempts=attempts)
-
-
-def retry(outcomes, stand_in, rounds=5):
-    return retry_unsuccessful(outcomes, stand_in, rounds=rounds, wait_seconds=0)
-
-
-def test_nothing_is_asked_again_when_everything_succeeded():
-    stand_in = StandIn({})
-
-    outcomes, rounds_used = retry([outcome('SPY', 'ok')], stand_in)
-
-    assert stand_in.asked == []
-    assert rounds_used == 0
-    assert outcomes[0].attempts == 1
-
-
-def test_retrying_stops_as_soon_as_the_request_succeeds():
-    stand_in = StandIn({'GLD': 3})
-
-    outcomes, rounds_used = retry([outcome('GLD', 'error')], stand_in)
-
-    assert is_successful(outcomes[0])
-    assert outcomes[0].attempts == 3
-    assert rounds_used == 2
-
-
-def test_a_request_that_never_succeeds_gets_five_retries_and_six_attempts():
-    stand_in = StandIn({})
-
-    outcomes, rounds_used = retry([outcome('GLD', 'error')], stand_in)
-
-    assert not is_successful(outcomes[0])
-    assert stand_in.asked == ['GLD'] * 5
-    assert outcomes[0].attempts == 6
-    assert rounds_used == 5
-
-
-def test_only_the_unsuccessful_requests_are_asked_again():
-    stand_in = StandIn({'GLD': 2})
-    outcomes = [outcome('SPY', 'ok'), outcome('GLD', 'error'), outcome('USO', 'refused')]
-
-    retried, _ = retry(outcomes, stand_in)
-
-    assert 'SPY' not in stand_in.asked
-    assert [o.instrument.symbol for o in retried] == ['SPY', 'GLD', 'USO']    # order is kept
-    assert [is_successful(o) for o in retried] == [True, True, False]
-
-
-def test_a_no_data_answer_is_retried_too():
-    stand_in = StandIn({'CPER': 2})
-
-    outcomes, _ = retry([outcome('CPER', 'no_data')], stand_in)
-
-    assert is_successful(outcomes[0])
-
-
 # ---- execute_run: one whole pass, with the IBKR part replaced by a stand-in ----
 
 def settings_for(data_root) -> Settings:
@@ -120,7 +50,7 @@ def test_a_pass_that_breaks_is_recorded_as_failed_instead_of_stopping_the_servic
 
 
 def test_a_good_pass_is_recorded_with_its_summary_and_trigger(tmp_path, monkeypatch):
-    monkeypatch.setattr(collect, 'collect', lambda settings, request: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'collect', lambda settings, request: [outcome('SPY', 'ok')])
     monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
     monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
 
@@ -153,9 +83,23 @@ def test_a_connection_lost_mid_pass_is_recorded_as_a_failed_run(tmp_path, monkey
     assert 'Lost connection to TWS/Gateway' in record.error
 
 
+def test_a_gateway_that_stops_answering_is_recorded_as_a_failed_run_and_logged_as_one_line(tmp_path, monkeypatch, caplog):
+    def gateway_goes_silent(settings, request):
+        raise GatewaySilent()
+    monkeypatch.setattr(collect, 'collect', gateway_goes_silent)
+
+    record = collect.execute_run(settings_for(tmp_path), trigger='scheduled')
+
+    assert record.status == FAILED
+    assert 'stopped answering' in record.error
+    errors = [line for line in caplog.records if line.levelname == 'ERROR']
+    assert len(errors) == 1
+    assert errors[0].exc_info is None
+
+
 def a_run(status, failures=(), started=datetime(2026, 12, 11, 23, 30, tzinfo=timezone.utc), seconds=252):
     return RunRecord('scheduled', started, started + timedelta(seconds=seconds), status,
-                     requests=135, successful=135 - len(failures), retry_rounds=0,
+                     requests=135, successful=135 - len(failures),
                      failures=tuple(failures), summary='')
 
 
@@ -210,7 +154,7 @@ SOME_OF_IT = CollectionRequest(full_collection=False, symbols=('SPY',), bar_size
 
 
 def test_a_run_records_what_it_was_asked_for(tmp_path, monkeypatch):
-    monkeypatch.setattr(collect, 'collect', lambda settings, request: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'collect', lambda settings, request: [outcome('SPY', 'ok')])
     monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
     monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
 
@@ -222,7 +166,7 @@ def test_a_run_records_what_it_was_asked_for(tmp_path, monkeypatch):
 
 def test_the_start_line_says_when_it_is_a_full_collection(tmp_path, monkeypatch, caplog):
     caplog.set_level('INFO')
-    monkeypatch.setattr(collect, 'collect', lambda settings, request: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'collect', lambda settings, request: [outcome('SPY', 'ok')])
     monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
     monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
 
@@ -233,7 +177,7 @@ def test_the_start_line_says_when_it_is_a_full_collection(tmp_path, monkeypatch,
 
 def test_the_start_line_says_what_is_collected(tmp_path, monkeypatch, caplog):
     caplog.set_level('INFO')
-    monkeypatch.setattr(collect, 'collect', lambda settings, request: ([outcome('SPY', 'ok')], 0))
+    monkeypatch.setattr(collect, 'collect', lambda settings, request: [outcome('SPY', 'ok')])
     monkeypatch.setattr(collect, 'summarise_store', lambda data_root: None)
     monkeypatch.setattr(collect, 'format_summary', lambda *args: 'the summary')
 
@@ -255,7 +199,7 @@ def test_collecting_asks_only_for_what_the_request_names(tmp_path, monkeypatch):
     def fake_session(settings):
         yield 'a session'
 
-    def fake_collect_bars(session, instrument, bar_size, window, data_root, attempts=1):
+    def fake_collect_bars(session, instrument, bar_size, window, data_root):
         asked.append((instrument.symbol, bar_size, window))
         return CollectionOutcome(instrument, bar_size, 'ok', rows_fetched=1, detail='')
 
@@ -263,7 +207,7 @@ def test_collecting_asks_only_for_what_the_request_names(tmp_path, monkeypatch):
     monkeypatch.setattr(collect, 'ib_session', fake_session)
     monkeypatch.setattr(collect, 'collect_bars', fake_collect_bars)
 
-    outcomes, rounds = collect.collect(settings_for(tmp_path), SOME_OF_IT)
+    outcomes = collect.collect(settings_for(tmp_path), SOME_OF_IT)
 
     assert asked == [('SPY', '1d', ('1 M', ''))]
-    assert rounds == 0
+    assert [o.instrument.symbol for o in outcomes] == ['SPY']

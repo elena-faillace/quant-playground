@@ -74,15 +74,13 @@ def format_summary(
     outcomes: list[CollectionOutcome],
     store_summary: pl.DataFrame,
     finished_at: datetime,
-    retry_rounds: int,
 ) -> str:
     """The end-of-run report: a headline, then what succeeded, then what did not."""
     successful = [outcome for outcome in outcomes if is_successful(outcome)]
     unsuccessful = [outcome for outcome in outcomes if not is_successful(outcome)]
     return '\n'.join([
         f'Collection finished {finished_at:%Y-%m-%d %H:%M} UTC',
-        f'  {len(outcomes)} requests: {len(successful)} successful, {len(unsuccessful)} unsuccessful '
-        f'(retry rounds used: {retry_rounds})',
+        f'  {len(outcomes)} requests: {len(successful)} successful, {len(unsuccessful)} unsuccessful',
         '',
         f'Successful ({len(successful)})',
         successful_table(successful, store_summary),

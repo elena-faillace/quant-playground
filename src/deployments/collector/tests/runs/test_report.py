@@ -69,7 +69,6 @@ def test_the_summary_lists_successes_by_symbol_with_what_is_stored():
         [outcome('SPY', 756733)],
         store_summary(('1d', 756733, 21, '2026-11-05', '2026-12-04')),
         FINISHED_AT,
-        retry_rounds=0,
     )
 
     assert 'Collection finished 2026-12-06 22:41 UTC' in summary
@@ -82,10 +81,9 @@ def test_the_summary_lists_successes_by_symbol_with_what_is_stored():
 def test_the_summary_lists_failures_with_attempts_and_the_full_message():
     failed = outcome('GLD', 51529211, status='error', rows_fetched=0, detail=LONG_MESSAGE, attempts=6)
 
-    summary = format_summary([failed], store_summary(), FINISHED_AT, retry_rounds=5)
+    summary = format_summary([failed], store_summary(), FINISHED_AT)
 
     assert 'Unsuccessful (1)' in summary
-    assert 'retry rounds used: 5' in summary
     failure_row = next(line for line in summary.split('\n') if line.startswith('GLD'))
     assert failure_row.split()[:4] == ['GLD', '1d', 'error', '6']
     assert LONG_MESSAGE in failure_row
@@ -96,7 +94,6 @@ def test_the_unsuccessful_table_says_none_when_everything_worked():
         [outcome('SPY', 756733)],
         store_summary(('1d', 756733, 21, '2026-11-05', '2026-12-04')),
         FINISHED_AT,
-        retry_rounds=0,
     )
 
     assert summary.endswith('Unsuccessful (0)\nnone')
@@ -105,6 +102,6 @@ def test_the_unsuccessful_table_says_none_when_everything_worked():
 def test_a_failure_with_no_message_is_still_explained():
     silent_failure = outcome('GLD', 51529211, status='no_data', rows_fetched=0, detail='')
 
-    summary = format_summary([silent_failure], store_summary(), FINISHED_AT, retry_rounds=0)
+    summary = format_summary([silent_failure], store_summary(), FINISHED_AT)
 
     assert '(no message from IBKR)' in summary

@@ -28,6 +28,7 @@ from ibapi.wrapper import EWrapper
 from collector_marketdata.config import (
     CONNECT_TIMEOUT_SECONDS,
     INCLUDE_OUTSIDE_REGULAR_HOURS,
+    MAX_SILENT_REQUESTS_IN_A_ROW,
     MIN_SECONDS_BETWEEN_REQUESTS,
     REQUEST_TIMEOUT_SECONDS,
     WAIT_AFTER_PACING_VIOLATION_SECONDS,
@@ -43,8 +44,12 @@ IB_BAR_SIZE = {'1d': '1 day', '1min': '1 min'}
 EPOCH_SECONDS_FORMAT = 2              # minute bars arrive as unambiguous epoch seconds
 
 # Notices that do not stop a request: farm connection messages, and 2188 ("the very
-# latest seconds need an extra subscription"; the bars still arrive).
-INFO_CODES = {2103, 2104, 2105, 2106, 2107, 2108, 2110, 2119, 2150, 2158, 2188, 10167, 10168, 10197}
+# latest seconds need an extra subscription"; the bars still arrive). Each is logged once per session.
+INFO_CODES = {2104, 2106, 2107, 2108, 2110, 2119, 2150, 2158, 2188, 10167, 10168, 10197}
+
+# A data farm (market data, historical data, security definitions) lost its connection.
+# Rare, and what explains a Gateway that is up but does not answer, so each one is logged.
+FARM_BROKEN_CODES = {2103, 2105, 2157}
 
 
 # Wording of IBKR errors that mean "the service stumbled", not "this instrument is a problem".
@@ -73,12 +78,27 @@ class ConnectionLost(GatewayUnavailable):
         super().__init__('Lost connection to TWS/Gateway during the pass')
 
 
+class GatewaySilent(GatewayUnavailable):
+    """The connection is open but the Gateway stopped answering (say, it lost its IBKR session). The pass cannot go on."""
+
+    def __init__(self):
+        super().__init__(
+            f'TWS/Gateway stopped answering: {MAX_SILENT_REQUESTS_IN_A_ROW} requests in a row got no reply. '
+            'Is it still logged in to IBKR?'
+        )
+
+
 @dataclass(frozen=True)
 class HistoryResult:
     """The outcome of asking for bars: bars, or the reason there are none."""
 
     bars: list[BarData]
     error: IBError | None
+
+
+def describe_error(error: IBError) -> str:
+    """The message with IBKR's code in front; our own 'no reply' has no code."""
+    return f'{error.code}: {error.message}' if error.code else error.message
 
 
 def is_permission_refusal(error: IBError) -> bool:
@@ -115,6 +135,8 @@ class IBSession(EWrapper, EClient):
         self.request_errors: dict[int, IBError] = {}
         self.next_request_id = 1
         self.last_request_time = 0.0
+        self.silent_requests_in_a_row = 0       # requests whose final answer was silence, counted since the last answer
+        self.notices_seen: set[tuple[int, str]] = set()
 
     # --- callbacks: IBKR calls these on its own thread -----------------------------
 
@@ -134,10 +156,16 @@ class IBSession(EWrapper, EClient):
             finished.set()
 
     def error(self, reqId, errorTime, errorCode, errorString, advancedOrderRejectJson=''):
-        if errorCode in INFO_CODES:
+        if errorCode in FARM_BROKEN_CODES:
+            logger.warning(f'IBKR farm {errorCode}: {errorString}')
             return
         if errorCode in CONNECTIVITY_CODES:
             logger.warning(f'IBKR connectivity {errorCode}: {errorString}')
+            return
+        if errorCode in INFO_CODES:
+            if (errorCode, errorString) not in self.notices_seen:    # same notice again: nothing new to say
+                self.notices_seen.add((errorCode, errorString))
+                logger.info(f'IBKR notice {errorCode}: {errorString}')
             return
         if reqId in self.request_finished:
             self.request_errors[reqId] = IBError(errorCode, errorString)
@@ -219,7 +247,15 @@ def fetch_history(
 
     if result.error and is_worth_retrying(result.error):
         pause = WAIT_AFTER_PACING_VIOLATION_SECONDS if is_pacing_violation(result.error) else WAIT_BEFORE_RETRY_SECONDS
-        logger.info(f'{instrument.symbol} {bar_size}: {result.error.message}. Asking again in {pause}s')
+        logger.info(f'{instrument.symbol} {bar_size}: {describe_error(result.error)}. Asking again in {pause}s')
         time.sleep(pause)
         result = session.request_history(contract, instrument.series, duration, bar_size, end)
+
+    # Any answer, even a refusal, shows the Gateway is talking. Only unbroken silence stops the pass.
+    if result.error == NO_REPLY:
+        session.silent_requests_in_a_row += 1
+        if session.silent_requests_in_a_row >= MAX_SILENT_REQUESTS_IN_A_ROW:
+            raise GatewaySilent()
+    else:
+        session.silent_requests_in_a_row = 0
     return result

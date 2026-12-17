@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from collector_marketdata.config import CHECK_EVERY_SECONDS
+from collector_marketdata.config import RETRY_FAILED_RUN_EVERY_SECONDS
 
 WEEKDAY_NUMBERS = {'mon': 0, 'tue': 1, 'wed': 2, 'thu': 3, 'fri': 4, 'sat': 5, 'sun': 6}
 DAYS_TO_SEARCH = 8     # a week always contains a run day, so this is enough in both directions
@@ -75,9 +75,13 @@ def run_is_due(schedule: Schedule, newest_done_run_started_at: datetime | None, 
     return newest_done_run_started_at is None or newest_done_run_started_at < latest_run_before(schedule, now)
 
 
-def next_check(schedule: Schedule, now: datetime) -> datetime:
-    """When to look at the clock again: the next scheduled run, or sooner if that is over an hour away."""
-    return min(next_run_after(schedule, now), now + timedelta(seconds=CHECK_EVERY_SECONDS))
+def next_check(schedule: Schedule, now: datetime, latest_run_is_due: bool) -> datetime:
+    """When to look at the clock again. If the latest run is done: the next scheduled run.
+    If it is still due (it failed): the retry interval, or the next scheduled run if that comes first."""
+    next_run = next_run_after(schedule, now)
+    if not latest_run_is_due:
+        return next_run
+    return min(next_run, now + timedelta(seconds=RETRY_FAILED_RUN_EVERY_SECONDS))
 
 
 def describe(schedule: Schedule, moment: datetime) -> str:

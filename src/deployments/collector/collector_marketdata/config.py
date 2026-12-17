@@ -33,18 +33,31 @@ RECENT_WINDOW = {'1d': '1 M', '1min': '2 D'}
 MAX_REQUEST_DAYS = {'1d': 365, '1min': 2}
 INCLUDE_OUTSIDE_REGULAR_HOURS = 0     # 0 = all trading hours, not just regular hours
 
-# Requests that do not succeed are asked again, in rounds, after a pause.
-MAX_RETRY_ROUNDS = 5
-WAIT_BETWEEN_ROUNDS_SECONDS = 30
 FAILED_STATUSES = ('refused', 'error')    # a pass that ends with these still failing exits with an error
 
 # ---- How patient we are with IBKR ---------------------------------------------------------
 
+# After connecting, how long to wait for the Gateway's first message (nextValidId).
+# No message in time: the Gateway is down, not logged in, or the API is off, so the run fails at once.
 CONNECT_TIMEOUT_SECONDS = 5
+
+# How long one historical-data request may stay unanswered. After this it is cancelled
+# and counts as "no reply" (NO_REPLY). It does not limit the whole run, only one request.
 REQUEST_TIMEOUT_SECONDS = 60
-MIN_SECONDS_BETWEEN_REQUESTS = 1.1          # keeps clear of IBKR's pacing limits
-WAIT_BEFORE_RETRY_SECONDS = 5               # one quick retry inside a request, for noise
+
+# The smallest gap between two requests we send, so a pass never bursts requests at IBKR.
+MIN_SECONDS_BETWEEN_REQUESTS = 1.1
+
+# A request answered with noise (no reply, "Query failed", "server disconnect") is sent once more
+# after this pause. Only that single quick retry: if it fails again, the request stays unsuccessful.
+WAIT_BEFORE_RETRY_SECONDS = 5
+
+# The same quick retry, but after IBKR said we asked too fast (a 162 pacing violation).
 WAIT_AFTER_PACING_VIOLATION_SECONDS = 60
+
+# This many requests in a row with no reply (after their quick retry) means the Gateway is
+# connected but not answering, e.g. it lost its IBKR session. The run stops and is recorded as failed.
+MAX_SILENT_REQUESTS_IN_A_ROW = 5
 
 # ---- When the service runs ----------------------------------------------------------------
 
@@ -55,9 +68,9 @@ DEFAULT_SCHEDULE_TIME = '23:30'
 DEFAULT_SCHEDULE_DAYS = 'mon,tue,wed,thu,fri'
 DEFAULT_SCHEDULE_TIMEZONE = 'Europe/London'
 
-# The service wakes at the next scheduled time or after this long, whichever comes first, and asks
-# "is the latest scheduled run done?". So this is also how soon a failed run is tried again.
-CHECK_EVERY_SECONDS = 3600
+# While the latest scheduled run is not done (it failed, or left requests in `error`), the service
+# tries it again after this long. Once it is done, the service sleeps until the next scheduled run.
+RETRY_FAILED_RUN_EVERY_SECONDS = 3600
 
 # The collector service also listens here, so a collection can be started with an HTTP request.
 # Our services use 42xx: the API is 4200, the dashboard will be 4210, the collector is 4220.

@@ -39,7 +39,6 @@ class RunRecord:
     # The rest stays empty for a run that could not happen at all.
     requests: int = 0
     successful: int = 0
-    retry_rounds: int = 0
     failures: tuple[FailedRequest, ...] = ()
     summary: str = ''             # the same text the run printed
     error: str = ''               # why the whole run failed, if it did
@@ -51,7 +50,6 @@ def record_from_outcomes(
     started_at: datetime,
     finished_at: datetime,
     outcomes: list[CollectionOutcome],
-    retry_rounds: int,
     summary: str,
     request: CollectionRequest = CollectionRequest(),
 ) -> RunRecord:
@@ -67,7 +65,6 @@ def record_from_outcomes(
         status=PARTIAL if failures else SUCCEEDED,
         requests=len(outcomes),
         successful=len(outcomes) - len(failures),
-        retry_rounds=retry_rounds,
         failures=failures,
         summary=summary,
         request=request,
@@ -95,6 +92,7 @@ def record_from_json(text: str) -> RunRecord:
     fields = json.loads(text)
     for name in ('started_at', 'finished_at'):
         fields[name] = time_from_text(fields[name])
+    fields.pop('retry_rounds', None)    # older records: the hourly check is now the only retry
     fields['failures'] = tuple(FailedRequest(**failure) for failure in fields['failures'])
     # Records written before requests existed have none: they collected everything.
     request = fields.pop('request', {})

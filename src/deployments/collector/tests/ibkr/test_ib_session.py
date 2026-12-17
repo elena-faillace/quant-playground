@@ -4,11 +4,17 @@ IBKR reuses error code 162 for very different situations, so the message text de
 """
 
 import pytest
+from collector_marketdata.config import MAX_SILENT_REQUESTS_IN_A_ROW
+from collector_marketdata.ibkr import session as session_module
 from collector_marketdata.ibkr.session import (
     NO_REPLY,
     ConnectionLost,
+    GatewaySilent,
+    HistoryResult,
     IBError,
     IBSession,
+    describe_error,
+    fetch_history,
     is_no_data_answer,
     is_pacing_violation,
     is_permission_refusal,
@@ -86,3 +92,83 @@ def test_the_end_time_reaches_ibkr():
     session.request_history(Contract(), 'TRADES', '1 M', '1d')
 
     assert sent == ['20261110-06:00:00', '']
+
+
+# ---- a Gateway that is connected but silent ----
+
+def a_session_answering(monkeypatch, answers):
+    """A session whose requests are answered from `answers`, one HistoryResult per request, with no waiting."""
+    session = IBSession()
+    scripted = iter(answers)
+    monkeypatch.setattr(session, 'request_history', lambda *args, **kwargs: next(scripted))
+    monkeypatch.setattr(session_module.time, 'sleep', lambda seconds: None)
+    return session
+
+
+SILENCE = HistoryResult(bars=[], error=NO_REPLY)
+REFUSAL = HistoryResult(bars=[], error=NO_PERMISSION)
+
+
+def ask(session):
+    instrument = type('Stand-in', (), {'symbol': 'GLD', 'series': 'TRADES', 'con_id': 1, 'sec_type': 'STK',
+                                       'exchange': 'ARCA', 'currency': 'USD'})()
+    return fetch_history(session, instrument, '1 M', '1d')
+
+
+def test_requests_in_a_row_with_no_reply_stop_the_pass(monkeypatch):
+    # each request is asked twice (the quick retry), so two silences per request
+    session = a_session_answering(monkeypatch, [SILENCE] * 2 * MAX_SILENT_REQUESTS_IN_A_ROW)
+
+    for _ in range(MAX_SILENT_REQUESTS_IN_A_ROW - 1):
+        ask(session)
+    with pytest.raises(GatewaySilent):
+        ask(session)
+
+
+def test_any_answer_starts_the_count_again(monkeypatch):
+    almost_enough = MAX_SILENT_REQUESTS_IN_A_ROW - 1
+    # silent requests are asked twice (the quick retry); the refusal is a single answer
+    answers = [SILENCE] * 2 * almost_enough + [REFUSAL] + [SILENCE] * 2 * almost_enough
+    session = a_session_answering(monkeypatch, answers)
+
+    for _ in range(almost_enough + 1 + almost_enough):
+        ask(session)    # raises if the refusal did not reset the count
+
+
+def test_a_request_that_gets_an_answer_on_the_quick_retry_is_not_silent(monkeypatch):
+    session = a_session_answering(monkeypatch, [SILENCE, HistoryResult(bars=[], error=None)])
+
+    ask(session)
+
+    assert session.silent_requests_in_a_row == 0
+
+
+# ---- what IBKR says is logged ----
+
+def test_a_broken_data_farm_is_always_logged_as_a_warning(caplog):
+    session = IBSession()
+
+    session.error(-1, 0, 2105, 'HMDS data farm connection is broken:ushmds')
+    session.error(-1, 0, 2105, 'HMDS data farm connection is broken:ushmds')
+
+    assert [record.levelname for record in caplog.records] == ['WARNING', 'WARNING']
+    assert 'IBKR farm 2105' in caplog.records[0].getMessage()
+
+
+def test_an_info_notice_is_logged_once_per_session(caplog):
+    caplog.set_level('INFO')
+    session = IBSession()
+
+    session.error(-1, 0, 2104, 'Market data farm connection is OK:usfarm')
+    session.error(-1, 0, 2104, 'Market data farm connection is OK:usfarm')
+    session.error(-1, 0, 2106, 'HMDS data farm connection is OK:ushmds')
+
+    assert [record.getMessage() for record in caplog.records] == [
+        'IBKR notice 2104: Market data farm connection is OK:usfarm',
+        'IBKR notice 2106: HMDS data farm connection is OK:ushmds',
+    ]
+
+
+def test_an_error_is_described_with_its_code_but_our_own_no_reply_has_none():
+    assert describe_error(NOT_LISTED) == '200: No security definition has been found for the request'
+    assert describe_error(NO_REPLY) == 'timeout - no reply from TWS'
