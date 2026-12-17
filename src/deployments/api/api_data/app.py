@@ -11,13 +11,14 @@ from typing import Annotated
 import polars as pl
 import uvicorn
 from collector_marketdata.config import (
-    CONTRACTS_FILE,
     DEFAULT_DATA_ROOT,
     DEFAULT_LOG_LEVEL,
     DEFAULT_SCHEDULE_DAYS,
     DEFAULT_SCHEDULE_TIME,
     DEFAULT_SCHEDULE_TIMEZONE,
+    UNIVERSE_PATH,
 )
+from collector_marketdata.instruments.universe import as_record, load_universe
 from collector_marketdata.logging_setup import configure_logging
 from collector_marketdata.runs.request import as_utc
 from collector_marketdata.runs.run_log import (
@@ -77,14 +78,10 @@ def health() -> dict[str, str]:
 @app.get(
     '/instruments',
     summary='The instruments being collected',
-    responses={404: {'description': 'The collector has not run yet'}},
 )
 def instruments() -> list[dict]:
-    """The universe as the collector wrote it at the start of its latest run: the symbols that `/bars` accepts."""
-    path = data_root() / CONTRACTS_FILE
-    if not path.exists():
-        raise HTTPException(404, 'No instruments yet: the collector has not run')
-    return pl.read_parquet(path).to_dicts()
+    """The universe: the instruments in `universe.yaml`, with the details of each contract. Its symbols are the ones `/bars` accepts."""
+    return [as_record(instrument) for instrument in load_universe(UNIVERSE_PATH)]
 
 
 @app.get(

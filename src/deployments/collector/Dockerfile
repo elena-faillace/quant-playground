@@ -27,6 +27,7 @@ RUN uv sync --frozen --no-dev --package collector --no-install-workspace
 
 # Layer 2: the collector's own code.
 COPY src/deployments/collector/collector_marketdata src/deployments/collector/collector_marketdata
+COPY src/config src/config
 RUN uv sync --frozen --no-dev --package collector
 
 # A non-root user. docker compose may override it with the NAS owner of the data folder.

@@ -30,6 +30,12 @@ API_URL = os.getenv('API_URL', 'http://localhost:4200').rstrip('/')
 DEFAULT_PORT = '4210'
 RECENT_RUNS = 10
 MAX_BARS = 5000     # a chart of more bars than this is slow, most of all on a phone
+# IBKR's own classification, turned into the names the catalogue shows: security type, and for stocks the stock type.
+# The order is the order of the catalogue, and each class keeps its colour (its position in this list).
+ASSET_CLASSES = ['Stocks', 'ETFs', 'ETCs', 'Futures', 'Forex', 'Indices', 'CFDs', 'Commodities']
+SEC_TYPE_CLASSES = {'CONTFUT': 'Futures', 'FUT': 'Futures', 'CASH': 'Forex', 'IND': 'Indices', 'CFD': 'CFDs', 'CMDTY': 'Commodities'}
+STOCK_TYPE_CLASSES = {'ETF': 'ETFs', 'ETC': 'ETCs'}      # any other stock type (COMMON, ADR...) is a plain stock
+
 RANGES = {'1W': 7, '1M': 30, '3M': 91, '6M': 182, '1Y': 365, 'All': 0}     # label: days, 0 is no limit
 DEFAULT_RANGE_DAYS = 30
 DEFAULT_SYMBOL = 'SPY'
@@ -39,6 +45,8 @@ app = FastAPI(title='Dashboard')
 app.mount('/static', StaticFiles(directory=HERE / 'static'), name='static')
 templates = Jinja2Templates(directory=HERE / 'templates')
 templates.env.globals['api_url'] = API_URL
+# Added to the style and script addresses, so a browser fetches them again whenever they change (not a stale copy).
+templates.env.globals['asset_version'] = int(max(path.stat().st_mtime for path in (HERE / 'static').iterdir()))
 
 
 def when(moment: str | None) -> str:
@@ -89,19 +97,36 @@ def status_page(request: Request):
     return templates.TemplateResponse(request, 'status.html', {'page': 'status'})
 
 
+def classify(instrument: dict) -> dict:
+    """The instrument with its IBKR asset class and the exchange it is listed on, which the catalogue groups by."""
+    if instrument['sec_type'] == 'STK':
+        asset_class = STOCK_TYPE_CLASSES.get(instrument.get('stock_type'), 'Stocks')
+    else:
+        asset_class = SEC_TYPE_CLASSES.get(instrument['sec_type'], instrument['sec_type'])
+    return instrument | {'asset_class': asset_class, 'listing': instrument.get('primary_exchange') or instrument['exchange']}
+
+
 @app.get('/prices', include_in_schema=False)
 def prices_page(request: Request):
-    instruments = ask_api('/instruments').json()
-    groups: dict[str, list[dict]] = {}
+    instruments = [classify(instrument) for instrument in ask_api('/instruments').json()]
+    # classes -> exchanges -> instruments, each level sorted; a class we do not know goes after the known ones
+    classes: dict[str, dict[str, list[dict]]] = {}
     for instrument in sorted(instruments, key=lambda instrument: instrument['symbol']):
-        groups.setdefault(instrument['group'], []).append(instrument)
+        classes.setdefault(instrument['asset_class'], {}).setdefault(instrument['listing'], []).append(instrument)
+    known = ASSET_CLASSES + sorted(set(classes) - set(ASSET_CLASSES))
+    catalogue = [
+        {'name': name, 'tone': known.index(name), 'count': sum(map(len, classes[name].values())), 'exchanges': dict(sorted(classes[name].items()))}
+        for name in known if name in classes
+    ]
     symbols = [instrument['symbol'] for instrument in instruments]
     default_symbol = DEFAULT_SYMBOL if DEFAULT_SYMBOL in symbols else min(symbols)
     context = {
         'page': 'prices',
-        'groups': dict(sorted(groups.items())),
+        'catalogue': catalogue,
+        'currencies': sorted({instrument['currency'] for instrument in instruments}),
+        'total': len(instruments),
         'default_symbol': default_symbol,
-        'default_group': next(instrument['group'] for instrument in instruments if instrument['symbol'] == default_symbol),
+        'default_class': next(instrument['asset_class'] for instrument in instruments if instrument['symbol'] == default_symbol),
         'ranges': RANGES,
         'default_range_days': DEFAULT_RANGE_DAYS,
     }
@@ -122,7 +147,7 @@ def chart_panel(
     days: int = DEFAULT_RANGE_DAYS,
     kind: Literal['candlestick', 'ohlc'] = 'candlestick',
 ):
-    instrument = next((found for found in ask_api('/instruments').json() if found['symbol'] == symbol), {})
+    instrument = next((classify(found) for found in ask_api('/instruments').json() if found['symbol'] == symbol), {})
     params = {'symbol': symbol}
     if days:
         params['start'] = (datetime.now(timezone.utc) - timedelta(days=days)).date().isoformat()

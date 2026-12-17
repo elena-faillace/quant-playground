@@ -12,7 +12,7 @@ Notebooks for exploring market data APIs, and a small collector that stores Inte
    uv run collect-bars
    ```
 
-   It reads `src/deployments/collector/collector_marketdata/instruments/universe.yaml`, fetches recent daily and 1-minute bars for each instrument, and merges them into `DATA_ROOT/bars/`. Running it again is safe.
+   It reads `src/config/universe.yaml`, fetches recent daily and 1-minute bars for each instrument, and merges them into `DATA_ROOT/bars/`. Running it again is safe.
 
    Anything that fails is retried, up to 5 more times, 30 seconds apart. At the end the job prints a summary with two tables: what succeeded (with the range of bars now stored) and what did not (with the number of attempts and IBKR's full message). The exit code is non-zero only if something is still failing after the retries.
 
@@ -51,7 +51,7 @@ The tests need no TWS connection.
 
 ## The dashboard
 
-`dashboard-service` is a web page with two views: **Status** (did the nightly run happen, and what the latest runs did) and **Prices** (a catalogue of every instrument, grouped by category and searchable, with its stored bars as candlesticks or OHLC bars). It has no access to the data files: it reads everything from the data API, so it needs `API_URL`.
+`dashboard-service` is a web page with two views: **Status** (did the nightly run happen, and what the latest runs did) and **Prices** (a catalogue of every instrument, grouped by IBKR asset class and listing exchange and searchable by name, symbol or currency, with its stored bars as candlesticks or OHLC bars). It has no access to the data files: it reads everything from the data API, so it needs `API_URL`.
 
 Put the NAS's address in `src/quant_playground/.env` (the file the collector already reads; see `.env.example`), then:
 

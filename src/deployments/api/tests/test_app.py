@@ -7,8 +7,9 @@ from datetime import date, datetime, timedelta, timezone
 
 import polars as pl
 import pytest
+import yaml
+from api_data import app as api_app
 from api_data.app import app
-from collector_marketdata.instruments.universe import Instrument, write_contracts
 from collector_marketdata.runs.run_log import (
     FAILED,
     SUCCEEDED,
@@ -24,8 +25,12 @@ SPY, QQQ = 756733, 320227571
 FETCHED_AT = datetime(2026, 11, 27, 22, 30, tzinfo=timezone.utc)
 
 
-def instrument(symbol: str, con_id: int) -> Instrument:
-    return Instrument(symbol, con_id, 'STK', 'ARCA', 'USD', 'TRADES', ('1d',), 'signal', 'ETF')
+def universe_entry(symbol: str, con_id: int) -> dict:
+    return {
+        'symbol': symbol, 'conId': con_id, 'secType': 'STK', 'exchange': 'ARCA', 'currency': 'USD',
+        'series': 'TRADES', 'bar_sizes': ['1d'], 'role': 'signal', 'group': 'ETF',
+        'long_name': f'{symbol} FUND', 'local_symbol': symbol, 'time_zone': 'US/Eastern', 'min_tick': 0.01,
+    }
 
 
 def daily_bars(con_id: int, first_day: date, days: int) -> pl.DataFrame:
@@ -78,8 +83,10 @@ def client(tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def stored_bars(tmp_path):
-    write_contracts([instrument('SPY', SPY), instrument('QQQ', QQQ)], tmp_path)
+def stored_bars(tmp_path, monkeypatch):
+    universe = tmp_path / 'universe.yaml'
+    universe.write_text(yaml.safe_dump({'instruments': [universe_entry('SPY', SPY), universe_entry('QQQ', QQQ)]}))
+    monkeypatch.setattr(api_app, 'UNIVERSE_PATH', universe)
     write_bars(daily_bars(SPY, date(2026, 11, 23), 5), '1d', tmp_path)
     write_bars(daily_bars(QQQ, date(2026, 11, 23), 5), '1d', tmp_path)
 
@@ -92,14 +99,11 @@ def test_health(client):
     assert client.get('/health').json() == {'status': 'ok'}
 
 
-def test_instruments_are_the_contracts_the_collector_wrote(client, stored_bars):
-    symbols = [contract['symbol'] for contract in client.get('/instruments').json()]
+def test_instruments_are_the_universe_with_the_details_of_each_contract(client, stored_bars):
+    instruments = client.get('/instruments').json()
 
-    assert symbols == ['SPY', 'QQQ']
-
-
-def test_instruments_before_the_collector_has_run_is_a_404(client):
-    assert client.get('/instruments').status_code == 404
+    assert [found['symbol'] for found in instruments] == ['SPY', 'QQQ']
+    assert instruments[0]['long_name'] == 'SPY FUND' and instruments[0]['time_zone'] == 'US/Eastern'
 
 
 def test_bars_come_back_complete_with_the_stored_schema(client, stored_bars):

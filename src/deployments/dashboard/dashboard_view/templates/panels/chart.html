@@ -5,8 +5,20 @@
   {% if figures.change is not none %}
   <span class="change" data-direction="{{ 'up' if figures.change >= 0 else 'down' }}">{{ '%+.2f'|format(figures.change * 100) }}%</span>
   {% endif %}
-  <span class="meta">{{ instrument.group }}, {{ instrument.exchange }}, {{ instrument.currency }}</span>
+  <span class="meta">{{ instrument.currency }}</span>
 </div>
+{% if instrument.long_name %}<p class="long-name">{{ instrument.long_name }}</p>{% endif %}
+{# What IBKR says this contract is. A detail the instrument does not have is left out. #}
+<dl class="facts">
+  <div><dt>Class</dt><dd>{{ instrument.asset_class }}</dd></div>
+  <div><dt>Listed on</dt><dd>{{ instrument.listing }}</dd></div>
+  {% if instrument.exchange != instrument.listing %}<div><dt>Routed via</dt><dd>{{ instrument.exchange }}</dd></div>{% endif %}
+  {% if instrument.local_symbol and instrument.local_symbol != symbol %}<div><dt>Contract</dt><dd>{{ instrument.local_symbol }}</dd></div>{% endif %}
+  {% if instrument.multiplier %}<div><dt>Multiplier</dt><dd>{{ instrument.multiplier }}</dd></div>{% endif %}
+  {% if instrument.min_tick %}<div><dt>Tick</dt><dd>{{ instrument.min_tick }}</dd></div>{% endif %}
+  {% if instrument.time_zone %}<div><dt>Time zone</dt><dd>{{ instrument.time_zone }}</dd></div>{% endif %}
+  <div><dt>Bars</dt><dd>{{ instrument.series|lower }}, {{ instrument.bar_sizes|join(' and ') }}</dd></div>
+</dl>
 <dl class="figures">
   <div><dt>High</dt><dd>{{ figures.high|price }}</dd></div>
   <div><dt>Low</dt><dd>{{ figures.low|price }}</dd></div>

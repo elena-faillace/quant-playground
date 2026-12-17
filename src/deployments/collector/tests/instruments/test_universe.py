@@ -1,21 +1,23 @@
 """Tests for loading and checking universe.yaml."""
 
-import polars as pl
 import pytest
 import yaml
 from collector_marketdata.instruments.universe import (
     UNIVERSE_PATH,
+    as_record,
     load_universe,
-    write_contracts,
 )
 
 SPY = {
     'symbol': 'SPY', 'conId': 756733, 'secType': 'STK', 'exchange': 'ARCA', 'currency': 'USD',
     'series': 'TRADES', 'bar_sizes': ['1d', '1min'], 'role': 'signal', 'group': 'Risk appetite',
+    'long_name': 'SS SPDR S&P 500 ETF TRUST-US', 'local_symbol': 'SPY', 'time_zone': 'US/Eastern', 'min_tick': 0.01,
+    'primary_exchange': 'ARCA', 'trading_class': 'SPY', 'stock_type': 'ETF',
 }
 GOLD = {
     'symbol': 'XAUUSD', 'conId': 69067924, 'secType': 'CMDTY', 'exchange': 'SMART', 'currency': 'USD',
     'series': 'MIDPOINT', 'bar_sizes': ['1d'], 'role': 'tradable', 'group': 'Spot metal',
+    'long_name': 'London Gold', 'local_symbol': 'XAUUSD', 'time_zone': 'US/Eastern', 'min_tick': 0.01,
 }
 
 
@@ -60,14 +62,38 @@ def test_a_duplicate_symbol_is_rejected(tmp_path):
         load_universe(write_universe(tmp_path, SPY, {**GOLD, 'symbol': 'SPY'}))
 
 
-def test_contracts_are_saved_as_one_row_per_instrument(tmp_path):
-    instruments = load_universe(write_universe(tmp_path, SPY, GOLD))
+def test_details_that_do_not_apply_to_an_instrument_may_be_left_out(tmp_path):
+    gold = load_universe(write_universe(tmp_path, GOLD))[0]
 
-    path = write_contracts(instruments, tmp_path)
+    assert gold.long_name == 'London Gold'
+    assert gold.primary_exchange is None and gold.multiplier is None
 
-    contracts = pl.read_parquet(path)
-    assert contracts['symbol'].to_list() == ['SPY', 'XAUUSD']
-    assert contracts['bar_sizes'].to_list() == [['1d', '1min'], ['1d']]
+
+@pytest.mark.parametrize('key', ['long_name', 'local_symbol', 'time_zone', 'min_tick'])
+def test_the_contract_details_every_instrument_has_are_required(tmp_path, key):
+    without = {name: value for name, value in SPY.items() if name != key}
+
+    with pytest.raises(ValueError, match=key):
+        load_universe(write_universe(tmp_path, without))
+
+
+def test_an_unknown_time_zone_is_refused(tmp_path):
+    with pytest.raises(Exception, match='Mars/Olympus'):
+        load_universe(write_universe(tmp_path, {**SPY, 'time_zone': 'Mars/Olympus'}))
+
+
+@pytest.mark.parametrize('min_tick', [0, -0.01])
+def test_a_tick_size_must_be_above_zero(tmp_path, min_tick):
+    with pytest.raises(ValueError, match='min_tick'):
+        load_universe(write_universe(tmp_path, {**SPY, 'min_tick': min_tick}))
+
+
+def test_an_instrument_is_served_with_its_con_id_and_its_details(tmp_path):
+    record = as_record(load_universe(write_universe(tmp_path, SPY))[0])
+
+    assert record['conId'] == 756733 and 'con_id' not in record
+    assert record['bar_sizes'] == ['1d', '1min']
+    assert record['long_name'] == 'SS SPDR S&P 500 ETF TRUST-US'
 
 
 def test_the_universe_file_in_the_repository_loads():

@@ -2,7 +2,7 @@
 
 The code is grouped by what it does. Data flows through the folders in this order:
 
-    instruments/universe.yaml
+    src/config/universe.yaml
         |  instruments/universe.py    which instruments do we collect?
         v
     IBKR (TWS or Gateway)

@@ -1,5 +1,5 @@
 /* The look of the dashboard. Phone first: the base rules are for a narrow screen, the @media blocks widen it.
-   Colours are variables, so the dark theme is the same rules with other values. */
+   Colours are variables; the dark theme (further down) only changes their values. */
 
 :root {
   --paper: #eef2e6;          /* pale moss */
@@ -47,6 +47,19 @@ a { color: var(--accent); }
   padding-block: 0.625rem;
   border-bottom: 1px solid var(--line);
 }
+
+.topbar-right { display: flex; align-items: baseline; gap: 1.25rem; }
+.theme-toggle {
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 0.125rem 0.75rem;
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--ink); border-color: var(--ink); }
 
 .brand { color: var(--ink); font-weight: 650; text-decoration: none; letter-spacing: -0.01em; }
 
@@ -154,7 +167,33 @@ input[type="search"] {
 [data-tone="7"] { --tone: #f6dcb8; }
 [data-tone="all"] { --tone: var(--line-strong); }
 
-.columns { display: grid; grid-template-columns: 9.5rem 1fr; flex: 1; min-height: 0; }
+/* Dark theme: a night forest. The page sets data-theme on <html> (see base.html); same rules, other values. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #16211b;
+  --surface: #1e2c24;
+  --ink: #e3eddf;
+  --muted: #93a99a;
+  --line: #2b3c32;
+  --line-strong: #425a4a;
+  --accent: #b99be6;
+  --ok: #5cc283;
+  --warn: #e0a64f;
+  --bad: #ee7a8e;
+  --up: #5cc283;
+  --down: #ee7a8e;
+}
+[data-theme="dark"] [data-tone] { --tone: #34503d; }
+[data-theme="dark"] [data-tone="1"] { --tone: #5a3d30; }
+[data-theme="dark"] [data-tone="2"] { --tone: #473a63; }
+[data-theme="dark"] [data-tone="3"] { --tone: #57502c; }
+[data-theme="dark"] [data-tone="4"] { --tone: #2f4b57; }
+[data-theme="dark"] [data-tone="5"] { --tone: #5a3441; }
+[data-theme="dark"] [data-tone="6"] { --tone: #2e5444; }
+[data-theme="dark"] [data-tone="7"] { --tone: #5b4429; }
+[data-theme="dark"] [data-tone="all"] { --tone: var(--line-strong); }
+
+.columns { display: grid; grid-template-columns: 7.5rem 1fr; flex: 1; min-height: 0; }
 .categories { overflow-y: auto; border-right: 1px solid var(--line); background: var(--paper); }
 .cat {
   display: flex;
@@ -185,10 +224,10 @@ input[type="search"] {
 }
 
 .item {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.1875rem 0.75rem;
+  display: grid;
+  grid-template-columns: 1fr auto;     /* symbol and currency on the first line, the name under them */
+  column-gap: 0.5rem;
+  padding: 0.25rem 0.75rem;
   border-left: 4px solid var(--tone);
   cursor: pointer;
 }
@@ -197,6 +236,14 @@ input[type="search"] {
 .item:has(input:checked) { background: color-mix(in srgb, var(--accent) 14%, transparent); border-left-color: var(--accent); }
 .item:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .symbol { font-weight: 550; }
+.currency { color: var(--muted); font-size: 0.75rem; align-self: center; }
+.name { grid-column: 1 / -1; overflow: hidden; color: var(--muted); font-size: 0.75rem; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
+.tag { margin-left: 0.25rem; padding: 0 0.375rem; color: var(--muted); font-size: 0.6875rem; font-weight: 400; border: 1px solid var(--line-strong); border-radius: 999px; }
+
+/* Under each class, the instruments are grouped by the exchange they are listed on. */
+.exchange h3 { margin: 0; padding: 0.375rem 0.75rem 0.125rem 1rem; color: var(--muted); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; }
+.filter-row { display: flex; gap: 0.5rem; }
+.filter-row .segmented { flex: 1; }
 .meta { color: var(--muted); font-size: 0.8125rem; }
 
 .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
@@ -239,6 +286,11 @@ select {
 .quote .last { font-size: 1.25rem; font-weight: 550; }
 .quote .change { font-weight: 550; }
 
+.long-name { margin: 0.125rem 0 0.375rem; color: var(--muted); font-size: 0.875rem; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; margin: 0 0 0.5rem; padding: 0; }
+.facts div { display: flex; gap: 0.375rem; padding: 0.125rem 0.625rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; font-size: 0.75rem; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-size: inherit; font-weight: 500; }
 .figures { display: flex; flex-wrap: wrap; gap: 0 1.25rem; margin: 0.125rem 0 0.5rem; color: var(--muted); font-size: 0.8125rem; }
 .figures div { display: flex; gap: 0.375rem; }
 .figures dt { color: var(--muted); font-size: inherit; }
@@ -260,7 +312,7 @@ select {
 }
 
 @media (min-width: 56rem) {
-  .workspace { grid-template-columns: 22rem 1fr; gap: 1.25rem; }
+  .workspace { grid-template-columns: 26rem 1fr; gap: 1.25rem; }
   .catalogue { position: sticky; top: 0.75rem; height: calc(100vh - 6rem); }
   .chart { height: clamp(18rem, 62vh, 34rem); }
 }

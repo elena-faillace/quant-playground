@@ -11,9 +11,14 @@ from dashboard_view import app as dashboard
 from fastapi.testclient import TestClient
 
 INSTRUMENTS = [
-    {'symbol': 'SPY', 'group': 'Risk appetite', 'exchange': 'ARCA', 'currency': 'USD', 'sec_type': 'STK', 'role': 'signal', 'bar_sizes': ['1d', '1min']},
-    {'symbol': 'EURUSD', 'group': 'FX spot', 'exchange': 'IDEALPRO', 'currency': 'USD', 'sec_type': 'CASH', 'role': 'tradable', 'bar_sizes': ['1d', '1min']},
-    {'symbol': 'VIX', 'group': 'Risk appetite', 'exchange': 'CBOE', 'currency': 'USD', 'sec_type': 'IND', 'role': 'signal', 'bar_sizes': ['1d']},
+    {'symbol': 'SPY', 'exchange': 'ARCA', 'primary_exchange': 'ARCA', 'currency': 'USD', 'sec_type': 'STK', 'stock_type': 'ETF', 'long_name': 'SPDR S&P 500 ETF TRUST',
+     'local_symbol': 'SPY', 'time_zone': 'US/Eastern', 'min_tick': 0.01, 'series': 'TRADES', 'role': 'signal', 'bar_sizes': ['1d', '1min']},
+    {'symbol': 'EURUSD', 'exchange': 'IDEALPRO', 'currency': 'USD', 'sec_type': 'CASH', 'long_name': 'European Monetary Union Euro',
+     'local_symbol': 'EUR.USD', 'time_zone': 'US/Eastern', 'min_tick': 0.00005, 'series': 'MIDPOINT', 'role': 'tradable', 'bar_sizes': ['1d', '1min']},
+    {'symbol': 'VIX', 'exchange': 'CBOE', 'currency': 'USD', 'sec_type': 'IND', 'long_name': 'CBOE Volatility Index',
+     'local_symbol': 'VIX', 'time_zone': 'US/Central', 'min_tick': 0.01, 'series': 'TRADES', 'role': 'signal', 'bar_sizes': ['1d']},
+    {'symbol': 'M6A', 'exchange': 'CME', 'currency': 'USD', 'sec_type': 'CONTFUT', 'long_name': 'Australian dollar', 'multiplier': '10000',
+     'local_symbol': 'M6AZ6', 'time_zone': 'US/Central', 'min_tick': 0.0001, 'series': 'TRADES', 'role': 'signal', 'bar_sizes': ['1d', '1min']},
 ]
 LATEST_DUE = '2026-12-11T23:30:00Z'
 NEXT_DUE = '2026-12-14T23:30:00Z'
@@ -151,14 +156,19 @@ def test_status_page_is_a_shell_that_loads_its_panel(client):
     assert 'Quant Playground' in page
 
 
-def test_prices_page_is_a_catalogue_by_group_with_spy_selected(client):
+def test_prices_page_is_a_catalogue_by_asset_class_and_exchange_with_spy_selected(client):
     page = client.get('/prices').text
 
-    assert page.index('<h2>FX spot</h2>') < page.index('>EURUSD<') < page.index('<h2>Risk appetite</h2>') < page.index('class="symbol">SPY<')
+    # IBKR's classes, in the catalogue's order: ETFs (from the stock type), Futures, Forex, Indices
+    assert page.index('<h2>ETFs</h2>') < page.index('<h2>Futures</h2>') < page.index('<h2>Forex</h2>') < page.index('<h2>Indices</h2>')
+    assert '<h3>ARCA</h3>' in page and '<h3>CME</h3>' in page             # under each class, the listing exchange
+    assert page.index('<h3>ARCA</h3>') < page.index('class="symbol">SPY')
     assert 'value="SPY" checked' in page
-    assert 'name="category" value="Risk appetite" checked' in page         # the panel of SPY's category is the one shown
-    assert 'data-role="tradable"' in page and 'data-role="signal"' in page      # what the role filter reads
-    assert 'CBOE, daily only' in page                                            # an instrument without minute bars says so
+    assert 'name="category" value="ETFs" checked' in page                 # the class of SPY is the one shown
+    assert 'SPDR S&amp;P 500 ETF TRUST' in page                           # the name
+    assert 'data-role="tradable"' in page and 'data-currency="USD"' in page   # what the filters read
+    assert '<option value="USD">USD</option>' in page
+    assert page.count('<small class="tag">daily</small>') == 1            # VIX has no minute bars
 
 
 def test_chart_panel_hands_the_bars_to_the_browser(client, fake_api):
@@ -169,7 +179,8 @@ def test_chart_panel_hands_the_bars_to_the_browser(client, fake_api):
     assert chart['x'] == ['2026-12-01', '2026-12-02', '2026-12-03']
     assert chart['close'] == [100.0, 101.0, 103.02]
     assert '103.02' in page and '+2.00%' in page      # last close, change on the bar before
-    assert 'Risk appetite, ARCA, USD' in page         # what the catalogue knows about the instrument
+    assert 'SPDR S&amp;P 500 ETF TRUST' in page and '<dt>Class</dt><dd>ETFs</dd>' in page      # what the catalogue knows about the instrument
+    assert '<dt>Tick</dt><dd>0.01</dd>' in page and 'Multiplier' not in page                  # a detail it lacks is left out
     asked = fake_api.calls[-1].url
     assert asked.params['symbol'] == 'SPY'
     assert asked.params['start'] == (datetime.now(timezone.utc) - timedelta(days=30)).date().isoformat()
@@ -226,3 +237,10 @@ def test_a_page_says_when_the_api_cannot_be_reached(monkeypatch):
 def test_static_files_are_served(client):
     for name in ('style.css', 'app.js', 'htmx-2.0.4.min.js', 'plotly-finance-3.0.1.min.js'):
         assert client.get(f'/static/{name}').status_code == 200
+
+
+def test_pages_ask_for_the_style_and_script_by_version(client):
+    page = client.get('/').text
+
+    assert '/static/app.js?v=' in page and '/static/style.css?v=' in page
+    assert '?v="' not in page                      # the version is filled in, so a changed file is fetched again

@@ -1,7 +1,8 @@
-// The page script. It does three things:
+// The page script. It does four things:
 //   1. draws a chart wherever HTMX has just placed one (a div with a data-chart attribute),
 //   2. filters the instrument catalogue as you type,
-//   3. lets the "data unavailable" answer from the server show up instead of being dropped.
+//   3. lets the "data unavailable" answer from the server show up instead of being dropped,
+//   4. switches between the light and dark theme (the button in the top bar).
 
 // The colour of a CSS variable from style.css, so the charts follow the light or dark theme.
 const colour = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -65,24 +66,45 @@ document.body.addEventListener('htmx:beforeSwap', (event) => {
   }
 });
 
+// ---- The light/dark button. base.html has already set data-theme on <html>; here we flip and remember it. ----
+
+const toggle = document.querySelector('.theme-toggle');
+const showToggleLabel = () => { toggle.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark'; };
+showToggleLabel();
+toggle.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem('theme', next);
+  showToggleLabel();
+  document.querySelectorAll('[data-chart]').forEach(drawChart);    // the charts read their colours when drawn
+});
+
 // ---- The instrument catalogue (templates/prices.html) ----
 
 const catalogue = document.querySelector('.catalogue');
 if (catalogue) {
   const search = catalogue.querySelector('input[type=search]');
 
-  // Show only the instruments that match the search text and the role (in every category), and, in the
-  // instrument panel, only the chosen category. The category panel counts the matches of each category.
+  // Show only the instruments that match the search text, the role and the currency (in every class) and, in the
+  // instrument panel, only the chosen class. The class panel counts the matches of each class.
   function filterCatalogue() {
     const text = search.value.trim().toLowerCase();
     const role = catalogue.querySelector('[name=role]:checked').value;
+    const currency = catalogue.querySelector('[name=currency]').value;           // '' means any
     const chosen = catalogue.querySelector('[name=category]:checked').value;    // '' means everything
     catalogue.querySelectorAll('.group').forEach((group) => {
       let matching = 0;
-      group.querySelectorAll('.item').forEach((item) => {
-        const matches = item.dataset.search.includes(text) && (role === 'all' || item.dataset.role === role);
-        item.hidden = !matches;
-        matching += matches;
+      group.querySelectorAll('.exchange').forEach((exchange) => {
+        let here = 0;
+        exchange.querySelectorAll('.item').forEach((item) => {
+          const matches = item.dataset.search.includes(text)
+            && (role === 'all' || item.dataset.role === role)
+            && (currency === '' || item.dataset.currency === currency);
+          item.hidden = !matches;
+          here += matches;
+        });
+        exchange.hidden = here === 0;
+        matching += here;
       });
       group.hidden = matching === 0 || (chosen !== '' && group.dataset.group !== chosen);
       const row = catalogue.querySelector(`.cat[data-group="${CSS.escape(group.dataset.group)}"]`);
@@ -93,7 +115,7 @@ if (catalogue) {
     everything.textContent = [...catalogue.querySelectorAll('.item')].filter((item) => !item.hidden).length;
   }
   search.addEventListener('input', filterCatalogue);
-  catalogue.querySelectorAll('[name=role], [name=category]').forEach((radio) => radio.addEventListener('change', filterCatalogue));
+  catalogue.querySelectorAll('[name=role], [name=category], [name=currency]').forEach((radio) => radio.addEventListener('change', filterCatalogue));
   filterCatalogue();
 
   // Open the instrument panel at the selected instrument.

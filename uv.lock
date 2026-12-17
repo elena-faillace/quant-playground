@@ -347,6 +347,7 @@ dependencies = [
     { name = "protobuf" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
+    { name = "tzdata" },
     { name = "uvicorn" },
 ]
 
@@ -358,6 +359,7 @@ requires-dist = [
     { name = "protobuf", specifier = ">=7.36.2" },
     { name = "python-dotenv", specifier = ">=1.1.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
+    { name = "tzdata", specifier = ">=2025.3" },
     { name = "uvicorn", specifier = ">=0.34" },
 ]
 

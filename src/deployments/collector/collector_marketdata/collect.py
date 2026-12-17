@@ -42,7 +42,6 @@ from collector_marketdata.ibkr.session import (
 from collector_marketdata.instruments.universe import (
     Instrument,
     load_universe,
-    write_contracts,
 )
 from collector_marketdata.logging_setup import configure_logging
 from collector_marketdata.runs.outcomes import CollectionOutcome
@@ -109,7 +108,6 @@ def collect(settings: Settings, request: CollectionRequest) -> list[CollectionOu
     """Connect to IBKR and collect what the request asks for, once. Returns what happened to each request."""
     instruments = load_universe(UNIVERSE_PATH)
     plan = plan_collection(instruments, request, datetime.now(timezone.utc))
-    write_contracts(instruments, settings.data_root)
 
     with ib_session(settings) as session:
         return [

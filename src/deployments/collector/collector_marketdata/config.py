@@ -15,11 +15,10 @@ from pathlib import Path
 # Everything is stored under DATA_ROOT, which the compose file sets (`/data` in the container).
 DEFAULT_DATA_ROOT = './data'
 META_FOLDER = Path('meta')
-CONTRACTS_FILE = META_FOLDER / 'contracts.parquet'                     # the universe as IBKR contracts
 RUN_LOG_FOLDER = META_FOLDER / 'collector_runs'                        # one JSON file per run
 LOCK_FILE = META_FOLDER / 'locks' / 'collector-lock.lock'              # kept apart from the run files
 
-UNIVERSE_PATH = Path(__file__).resolve().parent / 'instruments' / 'universe.yaml'      # which instruments to collect
+UNIVERSE_PATH = Path(__file__).resolve().parents[3] / 'config' / 'universe.yaml'      # which instruments to collect: src/config/, copied into the images
 # Laptop only: the .env the notebooks use. In a container this path does not exist and is skipped.
 LOCAL_ENV_FILE = Path(__file__).resolve().parents[3] / 'quant_playground' / '.env'
 
